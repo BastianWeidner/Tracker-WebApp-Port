@@ -1,7 +1,7 @@
 // Rückblick Woche bis Jahr (Port von Zeitraum.kt, Wochenrueckblick.kt, tracker/Rueckblick.kt + TrackerWoche.kt und
 // krafttraining/Rueckblick.kt + KraftWoche.kt der Android-App). Rein rechnend: Stände rein, Beiträge raus.
 // Ein Beitrag: { titel, symbol, kurz, kennzahlen: [{ name, wert, unter, anteil, trend }], lob: [..], tipps: [..] }.
-import { S, Ziele, Boost, istBoost, nwPlus, naehrwerte } from './logik.js';
+import { S, Ziele, Boost, istBoost, nwPlus, naehrwerte, KcalArt } from './logik.js';
 import * as T from './training-logik.js';
 import * as P from './plan-logik.js';
 
@@ -159,6 +159,7 @@ const anteilVon = (wert, ziel) => (ziel > 0 ? Math.min(1, Math.max(0, wert / zie
 /** Zahlen eines Zeitraums aus den Tagesgrenzen; [trainingKcal](von, bis): Zusatzverbrauch durch Training. */
 export function foodZahlen(s, grenzen, jahr, trainingKcal = () => 0) {
   const r = { tage: grenzen.length - 1, erfasst: 0, kcal: 0, kcalZiel: 0, tageKcalImZiel: 0, eiweiss: 0, eiweissZiel: 0, tageEiweiss: 0, kohlenhydrate: 0, fett: 0, trinken: 0, trinkenZiel: 0, koffeinGesamt: 0, koffeinMaxTag: 0, tageKoffeinUeberLimit: 0, alkoholG: 0, tageMitAlkohol: 0, planErledigt: 0, planGesamt: 0, boost: [] };
+  r.kcalArt = KcalArt.von(s.einstellungen.gewichtsziel);
   for (let i = 0; i + 1 < grenzen.length; i++) {
     const von = grenzen[i], bis = grenzen[i + 1];
     const e = S.eintraege(s, von, bis);
@@ -178,7 +179,7 @@ export function foodZahlen(s, grenzen, jahr, trainingKcal = () => 0) {
     const ziel = Ziele.berechnen(s.koerper, s.einstellungen, jahr, training);
     const nw = e.reduce((a, x) => nwPlus(a, x.naehrwerte), naehrwerte());
     r.kcal += nw.kcal; r.kcalZiel += ziel.kcal;
-    if (ziel.kcal > 0 && nw.kcal >= ziel.kcal * 0.9 && nw.kcal <= ziel.kcal * 1.1) r.tageKcalImZiel++;
+    if (KcalArt.erreicht(r.kcalArt, nw.kcal, ziel.kcal)) r.tageKcalImZiel++;
     r.eiweiss += nw.eiweiss; r.eiweissZiel += ziel.eiweiss;
     if (ziel.eiweiss > 0 && nw.eiweiss >= ziel.eiweiss * 0.9) r.tageEiweiss++;
     r.kohlenhydrate += nw.kohlenhydrate; r.fett += nw.fett;
@@ -210,7 +211,12 @@ export function foodLob(w, v, art) {
   else if (w.tage >= 28 && w.erfasst >= w.tage * 0.8) r.push(`📒 An ${w.erfasst} von ${w.tage} Tagen eingetragen – starke Routine!`);
   if (w.tageEiweiss >= genug) r.push(`🥩 An ${w.tageEiweiss} Tagen dein Eiweißziel geschafft`);
   else if (v && !v.leer && w.eiweiss > v.eiweiss * 1.1) r.push(`🥩 ${zahl(w.eiweiss - v.eiweiss, 0)} g mehr Eiweiß am Tag als ${t.vorher}`);
-  if (w.tageKcalImZiel >= genug) r.push(`🎯 An ${w.tageKcalImZiel} Tagen genau im Kalorienziel`);
+  if (w.tageKcalImZiel >= genug) {
+    const k = w.kcalArt?.key;
+    r.push(k === 'MINDESTENS' ? `🎯 An ${w.tageKcalImZiel} Tagen dein Kalorienziel fürs Aufbauen erreicht`
+      : k === 'HOECHSTENS' ? `🎯 An ${w.tageKcalImZiel} Tagen unter deinem Kalorienlimit geblieben`
+      : `🎯 An ${w.tageKcalImZiel} Tagen genau im Kalorienziel`);
+  }
   if (w.planQuote != null && w.planQuote >= 0.8 && w.planGesamt >= 3) r.push(`💊 Einnahmeplan zu ${Math.round(w.planQuote * 100)} % eingehalten`);
   const frei = w.tage - w.tageMitAlkohol;
   if (w.tage >= 5 && w.alkoholG <= 0) r.push(`🍃 ${gross(t.ganz)} ohne Alkohol`);
@@ -224,7 +230,10 @@ export function foodTipps(w) {
   const r = [];
   if (w.leer) return r;
   if (w.eiweissZiel > 0 && w.eiweiss < w.eiweissZiel * 0.8) r.push(`Eiweiß im Schnitt ${zahl(w.eiweissZiel - w.eiweiss, 0)} g unter dem Ziel – ein Shake oder Quark mehr am Tag hilft.`);
-  if (w.kcalZiel > 0 && w.kcal < w.kcalZiel * 0.8) r.push(`Im Schnitt ${zahl(w.kcalZiel - w.kcal, 0)} kcal unter deinem Bedarf – fürs Training lieber etwas mehr essen.`);
+  const diaet = w.kcalArt?.key === 'HOECHSTENS';
+  if (diaet && w.kcalZiel > 0 && w.kcal > w.kcalZiel * 1.05) r.push(`Im Schnitt ${zahl(w.kcal - w.kcalZiel, 0)} kcal über deinem Diät-Limit – eiweißreich und mit viel Gemüse satt werden hilft.`);
+  else if (!diaet && w.kcalArt?.key === 'MINDESTENS' && w.kcalZiel > 0 && w.kcal < w.kcalZiel * 0.95) r.push(`Zum Zunehmen fehlen im Schnitt ${zahl(w.kcalZiel - w.kcal, 0)} kcal am Tag – ein Shake, Nüsse oder eine Extra-Portion helfen.`);
+  else if (!diaet && w.kcalZiel > 0 && w.kcal < w.kcalZiel * 0.8) r.push(`Im Schnitt ${zahl(w.kcalZiel - w.kcal, 0)} kcal unter deinem Bedarf – fürs Training lieber etwas mehr essen.`);
   if (w.tageKoffeinUeberLimit > 0) r.push(`An ${tageText(w.tageKoffeinUeberLimit)} mehr als 400 mg Koffein – öfter mal einen Booster weglassen?`);
   if (w.planQuote != null && w.planQuote < 0.6 && w.planGesamt >= 3) r.push(`Vom Einnahmeplan nur ${Math.round(w.planQuote * 100)} % geschafft – ein fester Zeitpunkt am Tag hilft.`);
   if (w.trinkenZiel > 0 && w.trinken < w.trinkenZiel * 0.7 && w.trinken > 0) r.push(`Etwas mehr trinken: Ziel sind ${zahl(w.trinkenZiel / 1000, 1)} l am Tag.`);
@@ -244,7 +253,10 @@ export function foodBeitrag(s, training, z, jetzt) {
   const v0 = zahlen(vorher(z));
   const v = v0.leer ? null : v0;
   const k = [];
-  k.push(kennzahl('Kalorien', `Ø ${zahl(w.kcal, 0)} kcal`, `Ziel ${zahl(w.kcalZiel, 0)} · ${w.tageKcalImZiel} von ${w.erfasst} Tagen im Ziel`, anteilVon(w.kcal, w.kcalZiel)));
+  const kz = w.kcalArt?.key === 'MINDESTENS' ? `Aufbau: mind. ${zahl(w.kcalZiel, 0)} · an ${w.tageKcalImZiel} von ${w.erfasst} Tagen erreicht`
+    : w.kcalArt?.key === 'HOECHSTENS' ? `Diät: max. ${zahl(w.kcalZiel, 0)} · an ${w.tageKcalImZiel} von ${w.erfasst} Tagen darunter`
+    : `Ziel ${zahl(w.kcalZiel, 0)} · ${w.tageKcalImZiel} von ${w.erfasst} Tagen im Ziel`;
+  k.push(kennzahl('Kalorien', `Ø ${zahl(w.kcal, 0)} kcal`, kz, anteilVon(w.kcal, w.kcalZiel)));
   k.push(kennzahl('Eiweiß', `Ø ${zahl(w.eiweiss, 0)} g`, `Ziel ${zahl(w.eiweissZiel, 0)} g · ${w.tageEiweiss}× geschafft`, anteilVon(w.eiweiss, w.eiweissZiel), trend(w.eiweiss, v?.eiweiss)));
   k.push(kennzahl('Kohlenhydrate · Fett', `Ø ${zahl(w.kohlenhydrate, 0)} g · ${zahl(w.fett, 0)} g`));
   if (w.trinken > 0) k.push(kennzahl('Getrunken', `Ø ${zahl(w.trinken / 1000, 1)} l`, `Ziel ${zahl(w.trinkenZiel / 1000, 1)} l`, anteilVon(w.trinken, w.trinkenZiel), trend(w.trinken, v?.trinken)));

@@ -132,3 +132,48 @@ function herunterladen(blob, name) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+// ---------- Weitere Layouts (Wunsch Bastian 2026-12-07/08, wie Android Teilbild.Layout) ----------
+
+/** [durchsichtig]: PNG ohne Hintergrund (Sticker). [nurTag]: braucht Tagesdaten (nicht für einen einzelnen Eintrag). */
+export const LAYOUTS = [
+  { key: 'KLASSISCH', titel: 'Klassisch', durchsichtig: true, nurTag: false },
+  { key: 'RINGE', titel: 'Ringe', durchsichtig: true, nurTag: true },
+  { key: 'KARTE', titel: 'Karte', durchsichtig: false, nurTag: true },
+  { key: 'ZEILE', titel: 'Zeile', durchsichtig: true, nurTag: false },
+  { key: 'ERFOLGE', titel: 'Erfolge', durchsichtig: true, nurTag: true },
+  { key: 'WOCHE', titel: 'Woche', durchsichtig: false, nurTag: true },
+];
+
+/** Liter mit einer Nachkommastelle, z. B. 3100 ml → „3,1“. */
+export const liter = (ml) => (ml / 1000).toFixed(1).replace('.', ',');
+
+/** Anteil in ganzen Prozent, 0 ohne Ziel. */
+export const prozent = (wert, ziel) => (ziel > 0 ? Math.round((wert / ziel) * 100) : 0);
+
+/** Tage in Folge rückwärts ab [tag] (ms, Tagesbeginn) mit Eiweiß ≥ [ziel]; [eiweiss](tag) liefert die Tagessumme. */
+export function serie(tag, ziel, eiweiss, max = 366) {
+  if (!(ziel > 0)) return 0;
+  let n = 0, t = new Date(tag);
+  while (n < max && eiweiss(t.getTime()) >= ziel) { n++; t = new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1); }
+  return n;
+}
+
+/**
+ * Erreichte Ziele des Tags, wichtigste zuerst; nie leer. [d]: { n, ziel, trinkenMl, trinkZielMl, supplements: [ok, alle] | null,
+ * trainings: [Text], proteinSerie, mikro, kcalArt } mit kcalArt aus logik.js KcalArt.
+ */
+export function erfolge(d, erreicht) {
+  const l = [];
+  if (d.ziel.eiweiss > 0 && d.n.eiweiss >= d.ziel.eiweiss) {
+    l.push({ symbol: '💪', titel: 'Proteinziel', text: `${tausender(d.n.eiweiss)} / ${tausender(d.ziel.eiweiss)} g` + (d.proteinSerie >= 2 ? ` · ${d.proteinSerie}. Tag in Folge` : '') });
+  }
+  if (erreicht(d.kcalArt, d.n.kcal, d.ziel.kcal)) l.push({ symbol: '🎯', titel: d.kcalArt.erreichtTitel, text: `${tausender(d.n.kcal)} / ${d.kcalArt.vorZiel} ${tausender(d.ziel.kcal)} kcal` });
+  if (d.supplements && d.supplements[1] > 0 && d.supplements[0] >= d.supplements[1]) l.push({ symbol: '💊', titel: 'Alle Supplements', text: `${d.supplements[0]} von ${d.supplements[1]} genommen` });
+  if (d.mikro && d.mikro.prozent >= 80) l.push({ symbol: '🥦', titel: `Mikros ${d.mikro.prozent} %`, text: `Wichtigste ${d.mikro.wichtig} %, Rest ${d.mikro.nett} %` });
+  if (d.trinkZielMl > 0 && d.trinkenMl >= d.trinkZielMl) l.push({ symbol: '💧', titel: 'Trinkziel', text: `${liter(d.trinkenMl)} l getrunken` });
+  if (d.ziel.ballaststoffe > 0 && d.n.ballaststoffe >= d.ziel.ballaststoffe) l.push({ symbol: '🌾', titel: 'Ballaststoffe', text: `${tausender(d.n.ballaststoffe)} g` });
+  for (const t of d.trainings || []) l.push({ symbol: '🏋️', titel: 'Training', text: t });
+  if (!l.length) l.push({ symbol: '📝', titel: 'Tag eingetragen', text: `${tausender(d.n.kcal)} kcal · ${tausender(d.n.eiweiss)} g Protein` });
+  return l;
+}

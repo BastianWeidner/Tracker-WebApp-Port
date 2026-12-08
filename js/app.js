@@ -2,17 +2,18 @@
 // Tabs Pegel/Koffein, Essen, Boost, Produkte, Profil und darüber ein Stapel von Ansichten (Eintragen, Produkt, Scan …).
 import { useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
 import * as L from './logik.js';
-import { Boost, Format, Kategorie, KATEGORIEN, Mikros, Pegel, S, Wirkstoffe, Zeitpunkt, ZEITPUNKTE, Ziele, Zeitachse, MINUTE, STUNDE } from './logik.js';
+import { Boost, Format, Gewichtsziel, KcalArt, Kategorie, KATEGORIEN, MikroScore, Mikros, Pegel, S, Wirkstoffe, Zeitpunkt, ZEITPUNKTE, Ziele, Zeitachse, MINUTE, STUNDE } from './logik.js';
 import { standLaden, standSpeichern, trainingLaden, meta, dauerhaftBitten } from './speicher.js';
 import * as T from './training-logik.js';
 import { sicherungSpeichern as dateiSichern, dateiLesen, inhaltText, uebernehmen as sicherungInDenSpeicher } from './sicherung.js';
 import { dbSuchen, dbInfo, lebensmittel, dbNamenSuchen } from './daten.js';
 import * as Scan from './scan.js';
 import * as Teilbild from './teilbild.js';
+import { layoutZeichnen } from './teilbild-layouts.js';
 import { profilKurz } from './profil.js';
 import { html, Page, Abschnitt, Hinweis, Klein, Leer, Knopf, Balken, Eingabe, ZahlFeld, Auswahl, Schalter, Zaehler, Chips, Chip, Dialog } from './teile.js';
 
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 
 // ---------- Zeit ----------
 
@@ -423,6 +424,24 @@ function EssenTab({ vm }) {
   const zeigen = alleMikros ? Mikros.sortiert(Mikros.alle.filter((m) => Mikros.referenz(m, g) > 0)) : mitWert;
   // Favoriten (★ unter „Produkte“) als Schnellknöpfe; öffnet Menge und Uhrzeit für den gezeigten Tag (Wunsch Bastian 2026-11-20).
   const favoriten = s.produkte.filter((p) => p.favorit);
+  // Aufbau: Kalorienziel als Mindestwert, Diät: Höchstwert (Wunsch Bastian 2026-12-08).
+  const kcalArt = KcalArt.von(s.einstellungen.gewichtsziel);
+  const mikro = Object.values(summe.mikros).some((v) => v > 0) ? MikroScore.berechnen(summe.mikros, g) : null;
+  const knapp = mikro ? MikroScore.wichtig.map((k) => [k, MikroScore.anteil(summe.mikros, k, g)]).sort((a, b) => a[1] - b[1]).slice(0, 3).filter(([, a]) => a < 1).map(([k]) => Mikros.mikro(k)?.name).filter(Boolean) : [];
+  const tagesdaten = () => {
+    const d = new Date(ui.tag);
+    const plan = Boost.plan(s, von, bis);
+    const eiweissAm = (t) => Ziele.summe(s, t, tagPlus(t, 1)).eiweiss;
+    return {
+      titel: tagText(ui.tag), datum: `${TAGE[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]}`,
+      n: summe, ziel: ziele, trinkenMl: getrunken, trinkZielMl: trinkZiel, koffeinMg: koffein,
+      supplements: plan.length ? [plan.filter((x) => x.erledigt).length, plan.length] : null,
+      trainings: trainings.map((t) => `${t.name || 'Training'} · ~${Teilbild.tausender(t.kcal)} kcal`),
+      proteinSerie: Teilbild.serie(ui.tag, ziele.eiweiss, eiweissAm),
+      mikro, kcalArt,
+      woche: Array.from({ length: 7 }, (_, i) => { const t = tagPlus(ui.tag, i - 6); const x = Ziele.summe(s, t, tagPlus(t, 1)); return { tag: t, kcal: x.kcal, eiweiss: x.eiweiss }; }),
+    };
+  };
 
   return html`
     <${Page} titel=${tagText(ui.tag)} aktionen=${html`<${TagWahl} vm=${vm} />`}
@@ -436,7 +455,7 @@ function EssenTab({ vm }) {
       </div>`}>
       <${SicherungsErinnerung} vm=${vm} />
       <${Abschnitt} titel="Energie und Makros">
-        <${Balken} name="Kalorien" wert=${summe.kcal} ziel=${ziele.kcal} einheit="kcal" gross onClick=${q('Kalorien', 'kcal', 'kcal')} />
+        <${Balken} name=${kcalArt === KcalArt.HOECHSTENS ? 'Kalorien (max.)' : kcalArt === KcalArt.MINDESTENS ? 'Kalorien (mind.)' : 'Kalorien'} wert=${summe.kcal} ziel=${ziele.kcal} einheit="kcal" gross obergrenze=${kcalArt === KcalArt.HOECHSTENS} onClick=${q('Kalorien', 'kcal', 'kcal')} />
         ${trainings.length > 0 && html`<${Klein}>Training: ${trainings.map((t) => `${t.name || 'Training'} ~${t.kcal} kcal`).join(', ')}${s.einstellungen.trainingEinrechnen ? ' (im Ziel enthalten)' : ' (nicht eingerechnet, siehe Profil)'}<//>`}
         <${Balken} name="Eiweiß" wert=${summe.eiweiss} ziel=${ziele.eiweiss} einheit="g" onClick=${q('Eiweiß', 'g', 'eiweiss')} />
         <${Balken} name="Kohlenhydrate" wert=${summe.kohlenhydrate} ziel=${ziele.kohlenhydrate} einheit="g" onClick=${q('Kohlenhydrate', 'g', 'kohlenhydrate')} />
@@ -453,7 +472,7 @@ function EssenTab({ vm }) {
         ${(summe.kcal > 0 || summe.eiweiss > 0) && html`<${Knopf} art="umriss" onClick=${() => setTeilen(true)}>📤 Als Bild teilen<//>`}
       <//>
       ${quellen && html`<${QuellenDialog} auswahl=${quellen} jetzt=${ui.jetzt} zu=${() => setQuellen(null)} eintrag=${(id) => { setQuellen(null); vm.oeffnen({ typ: 'eintragBearbeiten', id }); }} />`}
-      ${teilen && html`<${TeilenDialog} titel=${tagText(ui.tag)} werte=${summe} dateiTeil=${new Date(ui.tag).toISOString().slice(0, 10)} ziele=${ziele} zu=${() => setTeilen(false)} />`}
+      ${teilen && html`<${TeilenDialog} titel=${tagText(ui.tag)} werte=${summe} dateiTeil=${datumWert(ui.tag)} ziele=${ziele} tag=${tagesdaten()} zu=${() => setTeilen(false)} />`}
       ${auffaellig.length > 0 && html`
         <div class="hinweis fehler">
           <h2>Unplausibel hohe Werte</h2>
@@ -465,6 +484,8 @@ function EssenTab({ vm }) {
           <p class="klein">Nach dem Korrigieren des Produkts werden die heutigen Einträge mit angepasst.</p>
         </div>`}
       <${Abschnitt} titel="Vitamine und Mineralstoffe">
+        ${mikro && html`<${Balken} name="Mikro-Score" wert=${mikro.prozent} ziel=${100} einheit="%" gross />
+          <${Klein}>Wichtigste ${mikro.wichtig} % (zählen 80 %), Rest ${mikro.nett} % (zählen 20 %).${knapp.length ? ` Am knappsten: ${knapp.join(', ')}.` : ''}<//>`}
         ${!mitWert.length && !alleMikros && html`<${Klein}>Noch keine Angaben. Mikros zählen, wenn sie auf dem Etikett stehen oder beim Produkt eingetragen sind.<//>`}
         ${zeigen.map((m) => html`<${Balken} name=${m.name} wert=${summe.mikros[m.key] || 0} ziel=${Mikros.referenz(m, g)} einheit=${m.einheit} onClick=${q(m.name, m.einheit, 'mikro:' + m.key)} />`)}
         <button class="knopf text" onClick=${() => setAlleMikros(!alleMikros)}>${alleMikros ? 'Nur vorhandene zeigen' : 'Alle Referenzwerte zeigen'}</button>
@@ -497,21 +518,28 @@ function QuellenDialog({ auswahl, jetzt, zu, eintrag }) {
     <//>`;
 }
 
-/** Vorschau und Auswahl vor dem Teilen als Bild. [ziele] nur für einen ganzen Tag. */
-function TeilenDialog({ titel, werte, dateiTeil, ziele, zu }) {
+/** Vorschau und Auswahl vor dem Teilen als Bild. [ziele] nur für einen ganzen Tag, [tag]: Tagesdaten für die weiteren Layouts. */
+function TeilenDialog({ titel, werte, dateiTeil, ziele, tag = null, zu }) {
+  const layouts = Teilbild.LAYOUTS.filter((l) => !l.nurTag || tag);
+  const [layout, setLayout] = useState('KLASSISCH');
   const [mitFett, setMitFett] = useState(false);
   const [mitZiel, setMitZiel] = useState(false);
   const [bereit, setBereit] = useState(false);
   useEffect(() => { Teilbild.schriftenLaden().then(() => setBereit(true)); }, []);
-  const leinwand = useMemo(() => (bereit ? Teilbild.zeichnen(Teilbild.inhalt(titel, werte, mitFett, mitZiel ? ziele : null)) : null), [bereit, mitFett, mitZiel, titel, werte, ziele]);
+  const info = Teilbild.LAYOUTS.find((l) => l.key === layout);
+  const fettWahl = layout === 'KLASSISCH' || layout === 'ZEILE';
+  const leinwand = useMemo(() => (bereit ? layoutZeichnen(layout, Teilbild.inhalt(titel, werte, fettWahl && mitFett, layout === 'KLASSISCH' && mitZiel ? ziele : null), tag) : null),
+    [bereit, layout, mitFett, mitZiel, titel, werte, ziele, tag]);
   const vorschau = useMemo(() => leinwand?.toDataURL('image/png'), [leinwand]);
-  return html`<${Dialog} jaText="Teilen" ja=${async () => { if (leinwand) await Teilbild.teilen(leinwand, Teilbild.dateiname(dateiTeil)); zu(); }} nein=${zu}>
+  const name = Teilbild.dateiname(layout === 'KLASSISCH' ? dateiTeil : `${dateiTeil}-${layout.toLowerCase()}`);
+  return html`<${Dialog} jaText="Teilen" ja=${async () => { if (leinwand) await Teilbild.teilen(leinwand, name); zu(); }} nein=${zu}>
     <h2>Als Bild teilen</h2>
-    <div class="teilbild-vorschau">${vorschau ? html`<img src=${vorschau} alt="Vorschau" />` : html`<p>…</p>`}</div>
-    <${Klein} leise>PNG mit durchsichtigem Hintergrund, z. B. als Sticker in der Insta-Story. „Speichern“ lädt das PNG herunter; auf dem iPhone landet es in „Dateien“, in die Fotos kommt es über „Teilen“ → „Bild sichern“.<//>
-    <${Schalter} label="Fett zeigen" an=${mitFett} onWechsel=${setMitFett} />
-    ${ziele && html`<${Schalter} label="Ziele zeigen" an=${mitZiel} onWechsel=${setMitZiel} hilfe="z. B. „2.450 / 2.900 kcal“" />`}
-    <${Knopf} art="umriss" deaktiviert=${!leinwand} onClick=${async () => { await Teilbild.speichern(leinwand, Teilbild.dateiname(dateiTeil)); zu(); }}>⬇ Speichern<//>
+    ${layouts.length > 1 && html`<${Chips}>${layouts.map((l) => html`<${Chip} key=${l.key} an=${l.key === layout} onClick=${() => setLayout(l.key)}>${l.titel}<//>`)}<//>`}
+    <div class=${'teilbild-vorschau' + (info.durchsichtig ? '' : ' voll')}>${vorschau ? html`<img src=${vorschau} alt="Vorschau" />` : html`<p>…</p>`}</div>
+    <${Klein} leise>${info.durchsichtig ? 'PNG mit durchsichtigem Hintergrund, z. B. als Sticker in der Insta-Story.' : 'Ganzes Story-Bild (1080 × 1920) mit Hintergrund.'} „Speichern“ lädt das PNG herunter; auf dem iPhone landet es in „Dateien“, in die Fotos kommt es über „Teilen“ → „Bild sichern“.<//>
+    ${fettWahl && html`<${Schalter} label="Fett zeigen" an=${mitFett} onWechsel=${setMitFett} />`}
+    ${ziele && layout === 'KLASSISCH' && html`<${Schalter} label="Ziele zeigen" an=${mitZiel} onWechsel=${setMitZiel} hilfe="z. B. „2.450 / 2.900 kcal“" />`}
+    <${Knopf} art="umriss" deaktiviert=${!leinwand} onClick=${async () => { await Teilbild.speichern(leinwand, name); zu(); }}>⬇ Speichern<//>
   <//>`;
 }
 
@@ -1357,6 +1385,9 @@ function ProfilTab({ vm }) {
           hilfe="Dann gilt für den Alltag der Faktor unten, und jedes Training aus dem Bereich Training kommt mit seinem geschätzten Verbrauch dazu." />
         ${e.trainingEinrechnen && html`<${ZahlFeld} label="Faktor ohne Training" wert=${e.grundfaktorMitTraining} onWert=${(v) => E({ grundfaktorMitTraining: v })} hilfe="1,4 Bürojob · 1,5 viel auf den Beinen. Ersetzt den Aktivitätsfaktor." />`}
         <${ZahlFeld} label="Trinken (ml pro kg)" wert=${e.trinkenMlProKg} onWert=${(v) => E({ trinkenMlProKg: v })} hilfe="Etwa 35." />
+        <${Auswahl} label="Ziel" optionen=${Object.keys(Gewichtsziel)} wert=${e.gewichtsziel || 'HALTEN'} text=${(z) => Gewichtsziel[z].text} onWahl=${(z) => E({ gewichtsziel: z })} />
+        <${Klein} leise>Aufbau: Das Kalorienziel ist ein Mindestwert. Diät: Es ist ein Höchstwert. Halten: 90 bis 110 % zählen als erreicht. Gilt für Rückblick, Erfolge und Teilen-Bilder.<//>
+        ${(e.gewichtsziel || 'HALTEN') !== 'HALTEN' && html`<${ZahlFeld} label=${e.gewichtsziel === 'ZUNEHMEN' ? 'Überschuss (kcal)' : 'Defizit (kcal)'} wert=${e.zielDifferenzKcal} onWert=${(v) => E({ zielDifferenzKcal: Math.min(1000, Math.max(0, Math.round(v))) })} hilfe="Üblich 200 bis 500. Kommt auf den Verbrauch drauf bzw. geht davon ab; nicht bei festem Kalorienziel." />`}
         <${ZahlFeld} label="Kalorienziel fest (kcal)" wert=${e.kcalZielManuell} onWert=${(v) => E({ kcalZielManuell: v })} hilfe="Leer = aus Grundumsatz × Aktivitätsfaktor. Für Aufbau etwa +300, für Diät etwa −500." />
         <${ZahlFeld} label="Eiweiß (g pro kg)" wert=${e.eiweissProKg} onWert=${(v) => E({ eiweissProKg: v })} hilfe="Allgemein 0,8 bis 1,0; Kraftsport 1,6 bis 2,2." />
         <${ZahlFeld} label="Fett (% der Energie)" wert=${e.fettAnteilProzent} onWert=${(v) => E({ fettAnteilProzent: Math.min(80, v) })} />

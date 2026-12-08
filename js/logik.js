@@ -41,6 +41,8 @@ export function einstellungen(o = {}) {
     koffeinHalbwertszeitH: 5, koffeinAufnahmeMin: 45, koffeinSchlafgrenzeMg: 50, koffeinTageslimitMg: 400,
     aktivitaetsfaktor: 1.5, kcalZielManuell: 0, eiweissProKg: 1.6, fettAnteilProzent: 30, ballaststoffZielG: 30,
     trainingEinrechnen: false, grundfaktorMitTraining: 1.5, trinkenMlProKg: 35,
+    // Gewichtsziel (wie Android 1.32/1.33): HALTEN, ZUNEHMEN (Aufbau), ABNEHMEN (Diät) mit Überschuss/Defizit pro Tag.
+    gewichtsziel: 'HALTEN', zielDifferenzKcal: 300,
     ...o,
   };
 }
@@ -370,12 +372,69 @@ export const Mikros = {
   },
 };
 
+/** Gewichtsziel im Profil (wie Android Gewichtsziel). */
+export const Gewichtsziel = {
+  HALTEN: { text: 'Gewicht halten', vorzeichen: 0 },
+  ZUNEHMEN: { text: 'Zunehmen (Aufbau)', vorzeichen: 1 },
+  ABNEHMEN: { text: 'Abnehmen (Diät)', vorzeichen: -1 },
+};
+
+/**
+ * Wie das Kalorienziel bewertet wird (Wunsch Bastian 2026-12-08, wie Android KcalArt): im Aufbau Mindestwert
+ * (ab 98 %), in der Diät Höchstwert (bis 102 %, nur an Tagen mit Einträgen), beim Halten 90–110 %.
+ */
+export const KcalArt = {
+  MINDESTENS: { key: 'MINDESTENS', vorZiel: 'mind.', erreichtTitel: 'Kalorienziel erreicht' },
+  HOECHSTENS: { key: 'HOECHSTENS', vorZiel: 'max.', erreichtTitel: 'Unter dem Kalorienlimit' },
+  BEREICH: { key: 'BEREICH', vorZiel: 'von', erreichtTitel: 'Kalorien im Ziel' },
+  von: (gewichtsziel) => (gewichtsziel === 'ZUNEHMEN' ? KcalArt.MINDESTENS : gewichtsziel === 'ABNEHMEN' ? KcalArt.HOECHSTENS : KcalArt.BEREICH),
+  erreicht(art, kcal, ziel) {
+    if (!(ziel > 0) || !(kcal > 0)) return false;
+    if (art.key === 'MINDESTENS') return kcal >= ziel * 0.98;
+    if (art.key === 'HOECHSTENS') return kcal <= ziel * 1.02;
+    return kcal >= ziel * 0.9 && kcal <= ziel * 1.1;
+  },
+  /** Über dem Höchstwert (Diät) bzw. über 110 % (Halten), für rote Balken. */
+  verfehlt(art, kcal, ziel) {
+    if (!(ziel > 0)) return false;
+    if (art.key === 'HOECHSTENS') return kcal > ziel * 1.02;
+    if (art.key === 'BEREICH') return kcal > ziel * 1.1;
+    return false;
+  },
+};
+
+/**
+ * Gewichteter Mikronährwert-Score 0–100 % (Wunsch Bastian 2026-12-08, wie Android MikroScore): die 12 wichtigsten
+ * zählen 80 %, die übrigen 12 „nice to have“ 20 %. Jeder Stoff zählt höchstens bis 100 % seines Referenzwerts.
+ * Chlorid und Fluorid fehlen, weil sie fast nie auf Etiketten stehen.
+ */
+export const MikroScore = {
+  GEWICHT_WICHTIG: 0.8,
+  wichtig: ['vitD', 'b12', 'folat', 'jod', 'eisen', 'calcium', 'magnesium', 'zink', 'kalium', 'omega3', 'vitC', 'vitA'],
+  nett: ['vitE', 'vitK', 'b1', 'b2', 'niacin', 'b5', 'b6', 'biotin', 'selen', 'phosphor', 'kupfer', 'mangan'],
+  anteil(mikros, key, g) {
+    const m = Mikros.mikro(key);
+    const ref = m ? Mikros.referenz(m, g) : 0;
+    if (!(ref > 0)) return 0;
+    return Math.min(1, Math.max(0, ((mikros || {})[key] || 0) / ref));
+  },
+  berechnen(mikros, g) {
+    const schnitt = (keys) => keys.reduce((a, k) => a + MikroScore.anteil(mikros, k, g), 0) / keys.length;
+    const w = schnitt(MikroScore.wichtig), n = schnitt(MikroScore.nett);
+    const gesamt = MikroScore.GEWICHT_WICHTIG * w + (1 - MikroScore.GEWICHT_WICHTIG) * n;
+    const fehlt = MikroScore.wichtig.map((k) => [k, MikroScore.anteil(mikros, k, g)]).filter(([, a]) => a < 0.5)
+      .sort((a, b) => a[1] - b[1]).map(([k]) => Mikros.mikro(k)).filter(Boolean);
+    return { prozent: Math.round(gesamt * 100), wichtig: Math.round(w * 100), nett: Math.round(n * 100), fehlt };
+  },
+};
+
 export const Ziele = {
   grundumsatz: (k, jahr) => 10 * k.gewichtKg + 6.25 * k.groesseCm - 5 * Pegel.alter(k, jahr) + (k.geschlecht === 'MANN' ? 5 : -161),
   berechnen(k, e, jahr, trainingKcal = 0) {
     const gu = Ziele.grundumsatz(k, jahr);
     const training = e.trainingEinrechnen ? trainingKcal : 0;
-    const kcal = e.kcalZielManuell > 0 ? e.kcalZielManuell + training : e.trainingEinrechnen ? gu * e.grundfaktorMitTraining + training : gu * e.aktivitaetsfaktor;
+    const differenz = (Gewichtsziel[e.gewichtsziel]?.vorzeichen || 0) * (e.zielDifferenzKcal ?? 300);
+    const kcal = e.kcalZielManuell > 0 ? e.kcalZielManuell + training : (e.trainingEinrechnen ? gu * e.grundfaktorMitTraining + training : gu * e.aktivitaetsfaktor) + differenz;
     const eiweiss = e.eiweissProKg * k.gewichtKg;
     const fett = (kcal * e.fettAnteilProzent) / 100 / 9;
     const kh = Math.max(0, (kcal - eiweiss * 4 - fett * 9) / 4);

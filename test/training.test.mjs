@@ -432,3 +432,29 @@ ok('Teilmuskeln: jede Bewegung zugeordnet, Gruppen passen, eigene Übungen belas
   });
 }
 
+
+// ---------- Training als Bild (wie TrainingsbildTest.kt) ----------
+import * as Bild from '../js/trainingsbild.js';
+ok('Trainingsbild: Punkte, Stufen, Daten, Dateiname', () => {
+  const satz = (gewicht, wdh) => ({ gewicht, wdh, erledigt: true });
+  const bank = KATALOG.find((u) => u.name === 'Bankdrücken') || KATALOG.find((u) => u.primaer.includes('BRUST'));
+  const w = T.workout({ id: 'a', name: 'Push Tag', start: ms(2026, 12, 7, 18), dauerSek: 4320, bloecke: [
+    { uebungId: bank.id, saetze: [satz(80, 8), satz(85, 6)] },
+    { uebungId: bank.id, saetze: [satz(70, 10)] },
+  ] });
+  const p = Bild.punkte(w, katalogNachId);
+  const [haupt] = T.Teile.von(bank);
+  assert.equal(p[haupt[0]], 2);
+  assert.equal(Bild.stufe(0.5), 1); assert.equal(Bild.stufe(1.5), 2); assert.equal(Bild.stufe(2), 3); assert.equal(Bild.stufe(0), 0);
+  const d = Bild.daten(w, [w], katalogNachId, 82);
+  assert.equal(d.saetze, 3);
+  assert.equal(d.stufen[haupt[0]], 3);
+  assert.equal(d.zeilen.length, 1);
+  assert.equal(d.zeilen[0].satz, '85 kg × 6');
+  assert.equal(d.rekord, null);
+  assert.deepEqual(Bild.dauerKurz(4320), ['1:12', 'h']);
+  assert.deepEqual(Bild.dauerKurz(2880), ['48', 'min']);
+  assert.deepEqual(Bild.dauerKurz(0), ['–', '']);
+  assert.equal(Bild.tausender(8940), '8.940');
+  assert.equal(Bild.dateiname({ ...w, name: 'Push Tag – Brust/Schulter' }, 'HELL'), 'training-push-tag-brust-schulter-7-12-26-hell.png');
+});
