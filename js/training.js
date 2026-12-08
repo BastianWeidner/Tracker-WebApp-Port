@@ -8,6 +8,8 @@ import { profilGesetzt } from './logik.js';
 import { sicherungSpeichern, dateiLesen, inhaltText, uebernehmen } from './sicherung.js';
 import { FigurBild } from './figuren.js';
 import * as P from './plan-logik.js';
+import * as Bild from './trainingsbild.js';
+import { schriftenLaden, teilen as bildTeilen, speichern as bildSpeichern } from './teilbild.js';
 import { html, Page, Abschnitt, Hinweis, Klein, Leer, Knopf, Eingabe, ZahlFeld, Auswahl, Schalter, Zaehler, Chip, Chips, Dialog } from './teile.js';
 
 const TAG = 86_400_000;
@@ -787,6 +789,7 @@ function UebungForm({ vm, a }) {
 function WorkoutDetail({ vm, id }) {
   const w = vm.s.workouts.find((x) => x.id === id);
   const [loeschen, setLoeschen] = useState(false);
+  const [teilen, setTeilen] = useState(false);
   if (!w) return html`<${Weg} vm=${vm} />`;
   const z = Rechnung.zusammenfassung(w, vm.uebungen, vm.koerper);
   const kcal = T.Verbrauch.kcal(w, vm.uebungen, vm.koerper);
@@ -814,9 +817,30 @@ function WorkoutDetail({ vm, id }) {
         <//>`;
       })}
       ${w.notiz && html`<${Abschnitt} titel="Notiz"><p>${w.notiz}</p><//>`}
+      ${z.saetze > 0 && html`<${Knopf} art="umriss" onClick=${() => setTeilen(true)}>📤 Als Bild teilen<//>`}
+      ${teilen && html`<${TrainingTeilenDialog} vm=${vm} w=${w} zu=${() => setTeilen(false)} />`}
       ${loeschen && html`<${Dialog} text=${`Training „${w.name}“ vom ${Format.datum(w.start)} löschen?`} jaText="Löschen"
         ja=${() => { setLoeschen(false); vm.workoutLoeschen(w.id); }} nein=${() => setLoeschen(false)} />`}
     <//>`;
+}
+
+/** Training als Bild (Wunsch Bastian 2026-12-07): Muskelkörper hell = mitgearbeitet, kräftig = einmal Hauptmuskel, dunkel = doppelt. */
+function TrainingTeilenDialog({ vm, w, zu }) {
+  const [layout, setLayout] = useState('HELL');
+  const [bereit, setBereit] = useState(false);
+  useEffect(() => { schriftenLaden().then(() => setBereit(true)); }, []);
+  const d = useMemo(() => Bild.daten(w, vm.s.workouts, vm.uebungen, vm.koerper), [w, vm.s.workouts, vm.uebungen, vm.koerper]);
+  const leinwand = useMemo(() => (bereit ? Bild.zeichnen(layout, d, FIGUR) : null), [bereit, layout, d]);
+  const vorschau = useMemo(() => leinwand?.toDataURL('image/png'), [leinwand]);
+  const info = Bild.LAYOUTS.find((l) => l.key === layout);
+  const name = Bild.dateiname(w, layout);
+  return html`<${Dialog} jaText="Teilen" ja=${async () => { if (leinwand) await bildTeilen(leinwand, name); zu(); }} nein=${zu}>
+    <h2>Training als Bild teilen</h2>
+    <${Chips}>${Bild.LAYOUTS.map((l) => html`<${Chip} key=${l.key} an=${l.key === layout} onClick=${() => setLayout(l.key)}>${l.titel}<//>`)}<//>
+    <div class=${'teilbild-vorschau' + (info.durchsichtig ? '' : ' voll')}>${vorschau ? html`<img src=${vorschau} alt="Vorschau" />` : html`<p>…</p>`}</div>
+    <${Klein} leise>Muskeln: hell = mitgearbeitet, kräftig = einmal Hauptmuskel, dunkel = doppelt trainiert (zwei Übungen oder mehr). ${info.durchsichtig ? 'Durchsichtiges PNG, z. B. als Sticker in der Story.' : '„Speichern“ lädt das PNG herunter.'}<//>
+    <${Knopf} art="umriss" deaktiviert=${!leinwand} onClick=${async () => { await bildSpeichern(leinwand, name); zu(); }}>⬇ Speichern<//>
+  <//>`;
 }
 
 // ---------- Verlauf ----------
@@ -1064,7 +1088,7 @@ function MuskelnTab({ vm }) {
 // Strichfigur von vorn und hinten (selbst gezeichnet, wie in der Android-App). Pfade für die linke Hälfte einer Figur
 // im Raster 200 × 440, die rechte entsteht durch Spiegeln. Teile ohne Muskel sind nur Zeichnung.
 // Einträge: [Teilmuskel, Pfad, Höhenband [y0, y1] (optional, teilt einen Pfad, z. B. Brust oben/mitte/unten)].
-const FIGUR = {
+export const FIGUR = {
   silhouette: 'M100,8 C88,8 81,17 81,31 C81,40 83,48 86,54 C88,58 91,61 93,63 L93,71 C86,74 78,77 70,80 C58,82 48,88 45,100 C42,110 42,124 44,138 C41,152 39,166 40,180 C37,196 34,214 33,232 C32,240 33,248 34,254 C31,260 29,270 30,280 C31,286 35,290 39,288 C43,286 45,280 44,272 C45,264 46,258 46,252 C50,236 54,216 57,198 C59,190 60,184 61,176 C62,168 63,156 64,146 C65,154 66,166 68,178 C70,192 71,202 70,212 C66,224 63,238 62,254 C59,282 60,314 64,344 C64,352 64,360 63,368 C61,384 61,402 64,418 C64,424 62,430 62,434 C64,438 72,440 84,438 C88,436 88,430 85,424 C86,412 88,396 89,380 C90,370 90,360 89,350 C92,330 96,300 99,268 L100,266',
   vorne: [
     [null, 'M93,63 C94,69 96,75 99,81 L96,82 C94,76 93,70 92,66 Z'],
