@@ -365,8 +365,8 @@ export function vorschlag(p, u, workouts, vor = Infinity) {
   }
   const gewicht = Math.max(...letzte.map((s) => s.gewicht));
   const beim = letzte.filter((s) => s.gewicht === gewicht);
-  const alleOben = beim.length >= Math.min(p.saetze, letzte.length) && beim.every((s) => s.wdh >= p.wdhBis);
-  const maxWdh = Math.max(...beim.map((s) => s.wdh));
+  const alleOben = beim.length >= Math.min(p.saetze, letzte.length) && beim.every((s) => Rechnung.wdhSchwach(s) >= p.wdhBis);
+  const maxWdh = Math.max(...beim.map((s) => Rechnung.wdhSchwach(s)));
   if (u.art === 'KOERPER' && gewicht <= 0) {
     if (gewicht < 0 && alleOben) return { saetze: wiederhole(p.saetze, { gewicht: Math.min(0, gewicht + 5), wdh: p.wdhVon }), hinweis: '↑ 5 kg weniger Unterstützung', steigerung: true };
     const wdh = Math.max(maxWdh + 1, p.wdhVon);

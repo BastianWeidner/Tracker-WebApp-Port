@@ -157,3 +157,19 @@ ok('Beiträge zusammen, Training zuerst', () => {
   const b = R.beitraege(f, t, R.zeitraumUm('WOCHE', tag(2026, 11, 12)), ms(2026, 11, 19));
   assert.deepEqual(b.map((x) => x.titel), ['Training', 'Food & Boost']);
 });
+
+ok('Mobil im Rückblick: Kennzahl, Stabi-Ziel, nur Mobil reicht', () => {
+  const z = R.zeitraumUm('WOCHE', tag(2026, 12, 9)); // Woche ab Montag 7.12.
+  const jetzt = ms(2026, 12, 13, 20);
+  const einheit = (id, art, t) => ({ id, name: art, art, start: t, dauerSek: 300, uebungen: ['x'] });
+  const s = { ...T.neuerStand(), mobil: [einheit('1', 'STABI', ms(2026, 12, 8, 18)), einheit('2', 'STABI', ms(2026, 12, 10, 18)), einheit('3', 'DEHNEN', ms(2026, 12, 11, 18)), einheit('4', 'STABI', ms(2026, 12, 1, 18))] };
+  const b = R.trainingBeitrag(s, z, jetzt, 75);
+  assert.ok(b, 'Beitrag auch ohne Training');
+  assert.equal(b.kurz, '3× Mobil');
+  const k = b.kennzahlen.find((x) => x.name === 'Aufwärmen · Dehnen · Stabi');
+  assert.equal(k.wert, '🔥 0 · 🧘 1 · 🧱 2');
+  assert.equal(k.unter, 'Stabi 2 von 2 · 15 min');
+  assert.equal(k.anteil, 1);
+  assert.ok(b.lob.some((l) => l.includes('Stabi-Ziel geschafft')));
+  assert.equal(R.trainingBeitrag(T.neuerStand(), z, jetzt, 75), null);
+});

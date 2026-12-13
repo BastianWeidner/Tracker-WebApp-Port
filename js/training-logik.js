@@ -69,6 +69,8 @@ export const satz = (s = {}) => ({
   gewicht: zahlOder(s.gewicht, 0), wdh: Math.round(zahlOder(s.wdh, 0)), sekunden: Math.round(zahlOder(s.sekunden, 0)),
   meter: zahlOder(s.meter, 0), rpe: typeof s.rpe === 'number' ? s.rpe : null, typ: enumOder(s.typ, SatzTyp, 'NORMAL'),
   erledigt: s.erledigt !== false,
+  // Einseitig (links/rechts getrennt): Wiederholungen rechts, wdh sind dann die linken; null = beidseitig
+  wdhR: typeof s.wdhR === 'number' && Number.isFinite(s.wdhR) ? Math.round(s.wdhR) : null,
   // Nur Ausdauer: selbst gewählte Intensität, null = aus dem Tempo geschätzt bzw. moderat
   intensitaet: typeof s.intensitaet === 'string' && s.intensitaet in Intensitaet ? s.intensitaet : null,
 });
@@ -300,6 +302,23 @@ export const katalogNachId = Object.fromEntries(KATALOG.map((u) => [u.id, u]));
 
 // Körpergewicht-Übungen, die es mit Unterstützung gibt (Gegengewicht an der Maschine, Widerstandsband)
 const MIT_UNTERSTUETZUNG = new Set(['dips', 'klimmzug', 'chinup', 'trizepsdips', 'beinheben']);
+/** Übungen, die meist je Seite gemacht werden: dort ist „L/R“ von Anfang an an. */
+const EINSEITIG = new Set(['einarm', 'konzentration', 'bulgarisch', 'bulgarisch_hack', 'stepup', 'ausfallschritt', 'kickbackbein', 'kickback', 'katana', 'rotatoren']);
+const EINSEITIG_WORTE = ['einarm', 'einbein', 'einseitig', 'single arm', 'single leg', 'one arm', 'one leg', 'unilateral', 'split squat'];
+/** Wird die Übung üblicherweise je Seite trainiert (Katalog oder Name)? Nur für Gewicht und Körpergewicht. */
+export function einseitig(u) {
+  if (u.art !== 'GEWICHT' && u.art !== 'KOERPER') return false;
+  if (!u.id.startsWith('e:') && EINSEITIG.has(u.id.split('-')[0])) return true;
+  const n = norm(u.importName || u.name);
+  return EINSEITIG_WORTE.some((w) => n.includes(norm(w)));
+}
+/** Sätze mit L/R vorbelegen: wie beim letzten Mal, ohne frühere Sätze bei typisch einseitigen Übungen; rechts = links. */
+export function seitenVorbelegen(u, saetze, workouts, vor = Infinity) {
+  if (!u || (u.art !== 'GEWICHT' && u.art !== 'KOERPER')) return saetze;
+  const letzte = Rechnung.letzteSaetze(u.id, workouts, vor);
+  const an = letzte.length ? letzte.some((s) => s.wdhR != null) : einseitig(u);
+  return an ? saetze.map((s) => (s.wdhR == null ? { ...s, wdhR: s.wdh } : s)) : saetze;
+}
 /** Schalter „mit Unterstützung“ anbieten: passende Katalogübungen und eigene Körpergewicht-Übungen. */
 export const unterstuetzbar = (u) => u.art === 'KOERPER' && (!katalogNachId[u.id] || MIT_UNTERSTUETZUNG.has(u.id.split('-')[0]));
 
@@ -438,10 +457,13 @@ export const Format = {
   },
   strecke: (m) => (m >= 1000 ? `${Format.zahl(m / 1000, 2)} km` : `${Format.zahl(m, 0)} m`),
   /** „80 kg × 8“, „+10 kg × 6“ (Zusatzgewicht), „60 s“, „5 km in 25 min“. */
+  /** „8“ oder einseitig „8 L / 7 R“. */
+  wdh: (s) => (s.wdhR != null ? `${s.wdh} L / ${s.wdhR} R` : `${s.wdh}`),
   satz(s, art) {
     let t;
-    if (art === 'GEWICHT') t = `${Format.zahl(s.gewicht, 2)} kg × ${s.wdh}`;
-    else if (art === 'KOERPER') t = s.gewicht > 0 ? `+${Format.zahl(s.gewicht, 2)} kg × ${s.wdh}` : s.gewicht < 0 ? `−${Format.zahl(-s.gewicht, 2)} kg × ${s.wdh}` : `${s.wdh} Wdh.`;
+    const w = Format.wdh(s);
+    if (art === 'GEWICHT') t = `${Format.zahl(s.gewicht, 2)} kg × ${w}`;
+    else if (art === 'KOERPER') t = s.gewicht > 0 ? `+${Format.zahl(s.gewicht, 2)} kg × ${w}` : s.gewicht < 0 ? `−${Format.zahl(-s.gewicht, 2)} kg × ${w}` : `${w} Wdh.`;
     else if (art === 'ZEIT') t = s.gewicht > 0 ? `${Format.dauer(s.sekunden)} mit ${Format.zahl(s.gewicht, 2)} kg` : Format.dauer(s.sekunden);
     else t = ([s.meter > 0 ? Format.strecke(s.meter) : null, s.sekunden > 0 ? Format.dauer(s.sekunden) : null].filter(Boolean).join(' in ') || '–') + (s.intensitaet ? ` ${Intensitaet[s.intensitaet].symbol}` : '');
     return t + (s.rpe != null ? ` @${Format.zahl(s.rpe)}` : '');
@@ -470,13 +492,30 @@ export const Rechnung = {
   last: (s, art, koerper) => (art === 'KOERPER' ? Math.max(0, koerper + s.gewicht) : s.gewicht),
   /** Arbeitssatz: erledigt und kein Aufwärmsatz. */
   zaehlt: (s) => s.erledigt && s.typ !== 'AUFWAERMEN',
-  volumen: (s, art, koerper) => (Rechnung.zaehlt(s) && (art === 'GEWICHT' || art === 'KOERPER') ? Rechnung.last(s, art, koerper) * s.wdh : 0),
+  /** Wiederholungen beider Seiten zusammen (einseitig: links + rechts), fürs Volumen und die Summe. */
+  wdhGesamt: (s) => s.wdh + (s.wdhR ?? 0),
+  /** Wiederholungen der besseren Seite (für 1RM, meiste Wdh. und Bestwerte). */
+  wdhBeste: (s) => (s.wdhR != null ? Math.max(s.wdh, s.wdhR) : s.wdh),
+  /** Wiederholungen der schwächeren Seite (für die Steigerung: erst mehr Gewicht, wenn beide Seiten so weit sind). */
+  wdhSchwach: (s) => (s.wdhR != null ? Math.min(s.wdh, s.wdhR) : s.wdh),
+  /** Seitenvergleich im letzten Training mit getrennt erfassten Seiten: { links, rechts, start, abstandProzent } oder null. */
+  seiten(uebungId, workouts) {
+    for (const w of [...workouts].sort((a, b) => b.start - a.start)) {
+      const s = w.bloecke.filter((b) => b.uebungId === uebungId).flatMap((b) => b.saetze).filter((x) => Rechnung.zaehlt(x) && x.wdhR != null);
+      if (!s.length) continue;
+      const links = s.reduce((a, x) => a + x.wdh, 0), rechts = s.reduce((a, x) => a + x.wdhR, 0);
+      const m = Math.max(links, rechts);
+      return { links, rechts, start: w.start, abstandProzent: m === 0 ? 0 : Math.floor((Math.abs(links - rechts) * 100 + Math.floor(m / 2)) / m) };
+    }
+    return null;
+  },
+  volumen: (s, art, koerper) => (Rechnung.zaehlt(s) && (art === 'GEWICHT' || art === 'KOERPER') ? Rechnung.last(s, art, koerper) * Rechnung.wdhGesamt(s) : 0),
 
   zusammenfassung(w, uebungen, koerper) {
     let saetze = 0, wdh = 0, vol = 0;
     for (const b of w.bloecke) {
       const art = uebungen[b.uebungId]?.art || 'GEWICHT';
-      for (const s of b.saetze.filter(Rechnung.zaehlt)) { saetze++; wdh += s.wdh; vol += Rechnung.volumen(s, art, koerper); }
+      for (const s of b.saetze.filter(Rechnung.zaehlt)) { saetze++; wdh += Rechnung.wdhGesamt(s); vol += Rechnung.volumen(s, art, koerper); }
     }
     return { saetze, wdh, volumen: vol, uebungen: w.bloecke.filter((b) => b.saetze.some(Rechnung.zaehlt)).length };
   },
@@ -487,7 +526,7 @@ export const Rechnung = {
     return [...workouts].sort((a, b) => a.start - b.start).map((w) => {
       const saetze = w.bloecke.filter((b) => b.uebungId === uebungId).flatMap((b) => b.saetze).filter(R.zaehlt);
       if (!saetze.length) return null;
-      const schl = (s) => [R.e1rm(R.last(s, art, koerper), s.wdh), s.gewicht, s.wdh, s.sekunden];
+      const schl = (s) => [R.e1rm(R.last(s, art, koerper), R.wdhBeste(s)), s.gewicht, R.wdhBeste(s), s.sekunden];
       let bester = saetze[0];
       for (const s of saetze) {
         const a = schl(s), b = schl(bester);
@@ -497,9 +536,9 @@ export const Rechnung = {
       return {
         start: w.start, workoutId: w.id,
         maxGewicht: mitGewicht.length ? Math.max(...mitGewicht.map((s) => s.gewicht)) : 0,
-        e1rm: Math.max(...saetze.map((s) => R.e1rm(R.last(s, art, koerper), s.wdh))),
+        e1rm: Math.max(...saetze.map((s) => R.e1rm(R.last(s, art, koerper), R.wdhBeste(s)))),
         volumen: saetze.reduce((a, s) => a + R.volumen(s, art, koerper), 0),
-        maxWdh: Math.max(...saetze.map((s) => s.wdh)),
+        maxWdh: Math.max(...saetze.map((s) => R.wdhBeste(s))),
         saetze: saetze.length,
         maxSek: Math.max(...saetze.map((s) => s.sekunden)),
         meter: saetze.reduce((a, s) => a + s.meter, 0),

@@ -187,6 +187,8 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
       const neu = l ? { ...l, erledigt: !editorLaufend(), typ: 'NORMAL', rpe: null } : T.satz({ erledigt: !editorLaufend() });
       return { ...bl, saetze: [...bl.saetze, neu] };
     }),
+    /** „L/R“: Wiederholungen je Seite getrennt (an) oder wieder gemeinsam (aus, es zählt die bessere Seite). */
+    seitenGetrennt: (b, an) => vm.block(b, (bl) => ({ ...bl, saetze: bl.saetze.map((x) => (an ? { ...x, wdhR: x.wdhR ?? x.wdh } : { ...x, wdh: Rechnung.wdhBeste(x), wdhR: null })) })),
     satzLoeschen(b, i) {
       const vorher = aktuell();
       if (!vorher) return;
@@ -220,6 +222,7 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
       const lauf = editorLaufend();
       let vorschlag = Rechnung.letzteSaetze(id, standRef.current.workouts, w.start).filter(Rechnung.zaehlt).map((x) => ({ ...x, erledigt: !lauf, rpe: null }));
       if (!vorschlag.length) vorschlag = [T.satz({ erledigt: !lauf })];
+      vorschlag = T.seitenVorbelegen(uebungen[id], vorschlag, standRef.current.workouts, w.start);
       vm.bearbeite((x) => ({ ...x, bloecke: [...x.bloecke, { uebungId: id, saetze: vorschlag, notiz: '' }] }));
       if (uiRef.current.stapel[uiRef.current.stapel.length - 1]?.typ === 'uebungWaehlen') history.back();
     },
@@ -365,7 +368,8 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
     },
     trainingAusPlan(tag) {
       if (!standRef.current.laufend) {
-        const w = T.workout(P.workoutAusPlan(tag, uebungen, standRef.current.workouts, neueId(), Date.now()));
+        const roh = T.workout(P.workoutAusPlan(tag, uebungen, standRef.current.workouts, neueId(), Date.now()));
+        const w = { ...roh, bloecke: roh.bloecke.map((b) => ({ ...b, saetze: T.seitenVorbelegen(uebungen[b.uebungId], b.saetze, standRef.current.workouts) })) };
         aendern((x) => ({ ...x, laufend: w }));
         dauerhaftBitten();
       }
@@ -636,6 +640,9 @@ function BlockKarte({ i, b, w, laufend, vm }) {
     vm.block(i, (bl) => ({ ...bl, saetze: bl.saetze.map((x) => (x.gewicht ? { ...x, gewicht: an ? -Math.abs(x.gewicht) : Math.abs(x.gewicht) } : x)) }));
   };
   const [scheiben, setScheiben] = useState(false);
+  // Einseitig: Wiederholungen links und rechts getrennt
+  const lr = b.saetze.some((x) => x.wdhR != null);
+  const lrChip = (u.art === 'GEWICHT' || u.art === 'KOERPER') && html`<${Chip} an=${lr} onClick=${() => vm.seitenGetrennt(i, !lr)}>L/R<//>`;
   let nr = 0;
   return html`
     <div class="karte block">
@@ -656,13 +663,14 @@ function BlockKarte({ i, b, w, laufend, vm }) {
         return html`<${SatzZeile} key=${j} nr=${nr} s=${x} art=${u.art} hilfe=${hilfe} laufend=${laufend} koerper=${vm.koerper}
           onChange=${(neu) => vm.satzAendern(i, j, neu)} onHaken=${() => vm.satzAbhaken(i, j)} onLoeschen=${() => vm.satzLoeschen(i, j)} />`;
       })}
-      ${Scheiben.langhantel(u)
-        ? html`<div class="reihe-zwischen">
-            <button class="knopf text" onClick=${() => vm.satzHinzu(i)}>+ Satz</button>
-            <button class="knopf text" onClick=${() => setScheiben(!scheiben)}>${scheiben ? 'Scheiben ausblenden' : '🏋 Scheiben'}</button>
-          </div>
-          ${scheiben && html`<${ScheibenAnzeige} b=${b} vm=${vm} />`}`
-        : html`<button class="knopf text" onClick=${() => vm.satzHinzu(i)}>+ Satz</button>`}
+      <div class="reihe-zwischen">
+        <button class="knopf text" onClick=${() => vm.satzHinzu(i)}>+ Satz</button>
+        <span class="block-rechts">
+          ${lrChip}
+          ${Scheiben.langhantel(u) && html`<button class="knopf text" onClick=${() => setScheiben(!scheiben)}>${scheiben ? 'Scheiben ausblenden' : '🏋 Scheiben'}</button>`}
+        </span>
+      </div>
+      ${scheiben && html`<${ScheibenAnzeige} b=${b} vm=${vm} />`}
     </div>`;
 }
 
@@ -685,9 +693,13 @@ function RueckgaengigLeiste({ r, vm }) {
 
 function SatzZeile({ nr, s, art, hilfe, laufend, koerper, onChange, onHaken, onLoeschen }) {
   const naechster = SATZTYPEN[(SATZTYPEN.indexOf(s.typ) + 1) % SATZTYPEN.length];
+  // Einseitig: schmale Felder L und R statt Wdh.
+  const wdhFelder = s.wdhR != null
+    ? [['L', s.wdh, (v) => ({ wdh: Math.round(v) }), true], ['R', s.wdhR, (v) => ({ wdhR: Math.round(v) }), true]]
+    : [['Wdh.', s.wdh, (v) => ({ wdh: Math.round(v) }), true]];
   const felder = {
-    GEWICHT: [['kg', s.gewicht, (v) => ({ gewicht: v })], ['Wdh.', s.wdh, (v) => ({ wdh: Math.round(v) }), true]],
-    KOERPER: [hilfe ? ['− kg Hilfe', -s.gewicht, (v) => ({ gewicht: -Math.abs(v) })] : ['+ kg', s.gewicht, (v) => ({ gewicht: Math.abs(v) })], ['Wdh.', s.wdh, (v) => ({ wdh: Math.round(v) }), true]],
+    GEWICHT: [['kg', s.gewicht, (v) => ({ gewicht: v })], ...wdhFelder],
+    KOERPER: [hilfe ? ['− kg Hilfe', -s.gewicht, (v) => ({ gewicht: -Math.abs(v) })] : ['+ kg', s.gewicht, (v) => ({ gewicht: Math.abs(v) })], ...wdhFelder],
     ZEIT: [['kg', s.gewicht, (v) => ({ gewicht: v })], ['Sek.', s.sekunden, (v) => ({ sekunden: Math.round(v) }), true]],
     CARDIO: [['km', s.meter / 1000, (v) => ({ meter: v * 1000 })], ['Min.', s.sekunden / 60, (v) => ({ sekunden: Math.round(v * 60) })]],
   }[art];
@@ -696,7 +708,7 @@ function SatzZeile({ nr, s, art, hilfe, laufend, koerper, onChange, onHaken, onL
       <button class="satz-typ" onClick=${() => onChange({ ...s, typ: naechster })} title=${SatzTyp[s.typ].titel} aria-label=${`Satzart ${SatzTyp[s.typ].titel}, antippen zum Wechseln`}>
         ${s.typ === 'NORMAL' ? nr : SatzTyp[s.typ].kurz}
       </button>
-      ${felder.map(([label, wert, f, ganz, negativ]) => html`<${ZahlKlein} key=${label} label=${label} wert=${wert} ganz=${ganz} negativ=${negativ} onWert=${(v) => onChange({ ...s, ...f(v) })} />`)}
+      ${felder.map(([label, wert, f, ganz, negativ]) => html`<${ZahlKlein} key=${label} label=${label} wert=${wert} ganz=${ganz} negativ=${negativ} eng=${label === 'L' || label === 'R'} onWert=${(v) => onChange({ ...s, ...f(v) })} />`)}
       ${art === 'CARDIO' && html`<button class="satz-typ intensitaet" onClick=${() => onChange({ ...s, intensitaet: naechsteStufe(s.intensitaet) })}
         title=${s.intensitaet ? Intensitaet[s.intensitaet].titel : 'automatisch'} aria-label=${`Intensität ${s.intensitaet ? Intensitaet[s.intensitaet].titel : 'automatisch'}, antippen zum Wechseln`}>
         ${s.intensitaet ? Intensitaet[s.intensitaet].symbol : 'auto'}
@@ -708,13 +720,13 @@ function SatzZeile({ nr, s, art, hilfe, laufend, koerper, onChange, onHaken, onL
 }
 
 /** Kompaktes Zahlenfeld für Satzzeilen; leer zählt als 0, der Text bleibt beim Tippen stehen. */
-function ZahlKlein({ label, wert, onWert, ganz, negativ }) {
+function ZahlKlein({ label, wert, onWert, ganz, negativ, eng }) {
   const zeigen = (d) => (d ? Format.zahl(d, ganz ? 0 : 2).replace(/\./g, '') : '');
   const [text, setText] = useState(zeigen(wert));
   const zuletzt = useRef(wert);
   useEffect(() => { if (Math.abs(wert - zuletzt.current) > 1e-9) { setText(zeigen(wert)); zuletzt.current = wert; } }, [wert]);
   return html`
-    <label class="zahl-klein">
+    <label class=${'zahl-klein' + (eng ? ' eng' : '')}>
       <span>${label}</span>
       <input type="text" inputmode=${ganz ? 'numeric' : 'decimal'} value=${text} placeholder="0" onInput=${(e) => {
         let t = e.target.value.replace(ganz ? /[^\d-]/g : /[^\d,.-]/g, '');
@@ -818,7 +830,7 @@ function WorkoutDetail({ vm, id }) {
         return html`<${Abschnitt} key=${i} titel=${u.name}>
           ${b.saetze.map((x) => {
             if (x.typ !== 'AUFWAERMEN') nr++;
-            const e = (u.art === 'GEWICHT' || u.art === 'KOERPER') && x.typ !== 'AUFWAERMEN' ? Rechnung.e1rm(Rechnung.last(x, u.art, vm.koerper), x.wdh) : 0;
+            const e = (u.art === 'GEWICHT' || u.art === 'KOERPER') && x.typ !== 'AUFWAERMEN' ? Rechnung.e1rm(Rechnung.last(x, u.art, vm.koerper), Rechnung.wdhBeste(x)) : 0;
             return html`<div class="satz-text"><strong>${x.typ === 'NORMAL' ? nr : SatzTyp[x.typ].kurz}</strong><span>${Format.satz(x, u.art)}</span>${e > 0 && html`<span class="klein leise">1RM ≈ ${Format.zahl(e, 0)}</span>`}</div>`;
           })}
           ${b.notiz && html`<${Klein}>${b.notiz}<//>`}
@@ -940,6 +952,18 @@ function UebungDetail({ vm, id }) {
         <div class="chips scroll">${ms.map((m) => html`<${Chip} an=${metrik === m} onClick=${() => setMetrik(m)}>${METRIKEN[m].titel}<//>`)}</div>
         <div class="chips">${[[90, '3 Monate'], [365, '1 Jahr'], [0, 'Alles']].map(([t, n]) => html`<${Chip} an=${tage === t} onClick=${() => setTage(t)}>${n}<//>`)}</div>
         ${punkte.length ? html`<${Diagramm} key=${metrik + tage} punkte=${punkte} text=${(w) => metrikText(metrik, w)} />` : html`<${Leer}>Keine Werte in diesem Zeitraum.<//>`}
+        ${(() => {
+          const sei = Rechnung.seiten(id, vm.s.workouts);
+          if (!sei) return null;
+          const schwach = sei.links < sei.rechts ? 'links' : 'rechts';
+          const d = Math.abs(sei.links - sei.rechts);
+          return html`<${Abschnitt} titel="Links / rechts">
+            <p>Letztes Mal (${Format.datumKurz(sei.start)}): links ${sei.links}, rechts ${sei.rechts} Wdh.</p>
+            <${Klein}>${sei.links === sei.rechts ? 'Beide Seiten gleich stark 👍'
+              : sei.abstandProzent >= 10 ? `${schwach} ${d} Wdh. weniger (${sei.abstandProzent} %). Tipp: mit der schwächeren Seite anfangen und die stärkere nur so oft wie die schwächere.`
+                : `${schwach} ${d} Wdh. weniger, kaum Unterschied.`}<//>
+          <//>`;
+        })()}
         <${Abschnitt} titel="Bestwerte">
           ${(u.art === 'GEWICHT' || u.art === 'KOERPER') && html`
             ${zeile('1RM geschätzt', r.e1rm, 'E1RM')}

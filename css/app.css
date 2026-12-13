@@ -609,3 +609,6 @@ div.zeile-uebung { cursor: default; }
 .mobil-form-zeile .knopf.text { min-width: 34px; padding: 4px; }
 .mobil-wahl { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
 .mobil-wahl input { flex: none; margin-top: 4px; width: 20px; height: 20px; accent-color: var(--primary); }
+/* Links/rechts getrennt */
+.zahl-klein.eng { flex: 0.75; }
+.block-rechts { display: flex; align-items: center; gap: 4px; }

@@ -3,6 +3,7 @@
 // Ein Beitrag: { titel, symbol, kurz, kennzahlen: [{ name, wert, unter, anteil, trend }], lob: [..], tipps: [..] }.
 import { S, Ziele, Boost, istBoost, nwPlus, naehrwerte, KcalArt } from './logik.js';
 import * as T from './training-logik.js';
+import * as M from './mobil-logik.js';
 import * as P from './plan-logik.js';
 
 const TAG_MS = 86_400_000;
@@ -463,8 +464,18 @@ export function trainingBeitrag(s, z, jetzt, koerper) {
   const w = trainingZahlen(s, z, jetzt, koerper);
   const lob = trainingLob(w, s, z.art);
   const tipps = trainingTipps(w, s, z.art);
+  // Aufwärmen, Dehnen, Stabi (Reiter „Mobil“)
+  const einheiten = s.mobil || [];
+  const mobil = M.zaehlen(einheiten, msVon(z), msBis(z, jetzt));
+  const mobilSumme = Object.values(mobil).reduce((a, b) => a + b, 0);
+  const stabi = mobil.STABI || 0;
+  const stabiSoll = Math.ceil((s.einstellungen.stabiZiel ?? 2) * w.wochen);
+  const mobilAn = s.einstellungen.mobilTab !== false;
+  if (mobilAn && stabi >= stabiSoll && stabiSoll > 0) lob.push(`🧱 Stabi-Ziel geschafft: ${stabi}× Stabilisierung.`);
+  if (mobilAn && w.trainings >= 2 && (mobil.DEHNEN || 0) >= w.trainings) lob.push('🧘 Nach jedem Training gedehnt.');
+  if (mobilAn && w.trainings >= 2 && !(mobil.AUFWAERMEN || 0)) tipps.push('🔥 Ein paar Minuten Aufwärmen vor dem Training (Reiter „Mobil“) machen die ersten Sätze leichter.');
   // Ohne Training und ohne Plan gibt es nichts zu sagen; mit Plan erinnert der Abschnitt an die offenen Trainings.
-  if (w.leer && (w.planProWoche === 0 || !tipps.length)) return null;
+  if (w.leer && mobilSumme === 0 && (w.planProWoche === 0 || !tipps.length)) return null;
   const c = w.cardio;
   const k = [];
   if (w.trainings > 0 || w.planProWoche > 0 || c.leer) {
@@ -490,6 +501,11 @@ export function trainingBeitrag(s, z, jetzt, koerper) {
       `${vk} ${w.vorwocheCardio} min`,
     ].filter(Boolean).join(' · '), c.anteil, trend(c.zielMinuten / w.wochen, w.vorwocheCardio > 0 ? w.vorwocheCardio / w.vorWochen : null)));
   }
+  if (mobilSumme > 0) {
+    const min = M.minuten(einheiten, msVon(z), msBis(z, jetzt));
+    k.push(kennzahl('Aufwärmen · Dehnen · Stabi', M.MOBIL_ARTEN.map((a) => `${M.MobilArt[a].symbol} ${mobil[a] || 0}`).join(' · '),
+      [`Stabi ${stabi} von ${stabiSoll}`, min > 0 ? `${min} min` : null].filter(Boolean).join(' · '), stabiSoll > 0 ? Math.min(1, stabi / stabiSoll) : null));
+  }
   if (w.rekorde.length) k.push(kennzahl('Neue Bestwerte', `${w.rekorde.length}`, w.rekorde.slice(0, 3).join('\n')));
   if (w.trainings > 0) {
     const min = s.einstellungen.wochenzielMin;
@@ -499,11 +515,13 @@ export function trainingBeitrag(s, z, jetzt, koerper) {
       (woche ? `ab ${min} harten Sätzen` : `Ø ab ${min} harten Sätzen je Woche`) + (ziel.length ? ': ' + ziel.slice(0, 6).map((m) => T.Muskel[m].titel).join(', ') : ''),
       trainiert > 0 ? ziel.length / trainiert : null));
   }
-  const kurz = (w.trainings === 0 && !c.leer ? `${c.zielMinuten} min Ausdauer`
+  const kurz = (w.leer && mobilSumme > 0 ? `${mobilSumme}× Mobil`
+    : w.trainings === 0 && !c.leer ? `${c.zielMinuten} min Ausdauer`
     : w.leer ? 'kein Training'
       : w.planSoll > 0 ? `${w.trainings}/${w.planSoll} Trainings`
         : w.trainings === 1 ? '1 Training' : `${w.trainings} Trainings`)
-    + (w.trainings > 0 && !c.leer ? ` · ${c.zielMinuten} min Ausdauer` : '') + (w.rekorde.length ? ` · ${w.rekorde.length} 🏆` : '');
+    + (w.trainings > 0 && !c.leer ? ` · ${c.zielMinuten} min Ausdauer` : '') + (w.rekorde.length ? ` · ${w.rekorde.length} 🏆` : '')
+    + (!w.leer && mobilSumme > 0 ? ` · ${mobilSumme}× Mobil` : '');
   return { titel: 'Training', symbol: '🏋️', kurz, kennzahlen: k, lob, tipps };
 }
 
