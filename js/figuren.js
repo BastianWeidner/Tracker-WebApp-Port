@@ -385,10 +385,11 @@ export const pendel = (sek, dauer) => (1 - Math.cos((2 * Math.PI * sek) / (2 * d
 export const fortschritt = (muster, sek) => (muster.zyklisch ? ((sek / (2 * muster.dauer)) % 1 + 1) % 1 : pendel(sek, muster.dauer));
 
 /** Übungsbild. animiert: Bewegung läuft (nur wenn sichtbar und ohne „Bewegung reduzieren“). */
-export function FigurBild({ uebung, animiert = false, klein = false }) {
+export function FigurBild({ uebung, animiert = false, klein = false, wahl = null, teile = null }) {
   const ref = useRef();
-  const info = musterFuer(uebung);
-  const [prim, sek0] = uebung ? Teile.von(uebung) : [[], []];
+  // wahl: Muster und Gerät fest vorgegeben (Mobil-Übungen), teile: markierte Teilmuskeln
+  const info = wahl || musterFuer(uebung);
+  const [prim, sek0] = teile ? [teile, []] : uebung ? Teile.von(uebung) : [[], []];
   const sek = sek0.filter((m) => !prim.includes(m));
   useEffect(() => {
     const el = ref.current;

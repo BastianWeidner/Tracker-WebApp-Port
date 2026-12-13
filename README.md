@@ -49,6 +49,11 @@ enthält beide Bereiche. Sicherungen der Android-App (Food & Boost bzw. `krafttr
   Gewicht, Volumen, Wiederholungen; 3 Monate, 1 Jahr, alles), Bestwerte, Kraftniveau bei Grundübungen.
 - **Muskeln:** Körperbild vorn und hinten nach Belastung (harte Sätze in 7/14/30 Tagen gegen 10–20 je Woche),
   Erholung oder Kraftniveau.
+- **Mobil:** Aufwärmen, Dehnen und Stabilisierung mit Haltetimer (Vorbereitung 10 s, Seitenwechsel 5 s, Runden, Ton).
+  141 Übungen mit Bild, fast alle ohne Gerät, und 21 fertige Abläufe. Vorschläge passen sich an Training und Ziel des
+  Trainingsplans an, wechseln täglich und lassen sich neu mischen (gleiche Vorschläge wie in der Android-App). Unter
+  Daten › „Was hab ich da?“ Band, Kettlebell oder Bank anhaken, sonst nur Übungen ohne Gerät. Eigene Abläufe möglich.
+  Der Reiter lässt sich in den Einstellungen ausblenden. Katalog aus der Android-App (`js/mobil-daten.js`).
 - **Daten:** Import von CSV-Dateien (Stronger-Datenauskunft, Strong, Hevy, FitNotes, freie Spaltenzuordnung),
   Anleitung und Musterbrief für die DSGVO-Auskunft bei Stronger, Einstellungen, Sicherung.
 - **Verbrauch:** Jedes Training bekommt einen geschätzten Zusatzverbrauch (Netto-MET). Food & Boost zeigt ihn

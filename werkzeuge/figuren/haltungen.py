@@ -102,6 +102,10 @@ def arch(id, ansicht, fn, szene=(), punkte=(), anker=None, art=None, winkel=None
          schluessel=SCHLUESSEL, zyklisch=False, vorn=False, versatz=None):
     # zyklisch: läuft im Kreis (x = 0..1 immer vorwärts, Bild 1 = Bild 0), statt hin und her
     bilder = [fn(i / (schluessel - 1)) for i in range(schluessel)]
+    # Gleiche Länge für alle Schlüsselbilder (Längenfaktoren 18.–20. fehlen, wenn sie 1 sind)
+    if id.startswith("m_"):
+        n = max(len(b) for b in bilder)
+        bilder = [b + [1.0] * (n - len(b)) for b in bilder]
     # Winkel stetig machen: zwischen zwei Schlüsselbildern höchstens 180° Sprung,
     # sonst dreht die lineare Interpolation das Glied einmal im Kreis (z. B. 338° -> 8°).
     for j in WINKEL_IX:
@@ -1133,3 +1137,1270 @@ STICHWORTE = [
     (["elliptical", "cross trainer", "crosstrain"], "crosstrainer", ""),
     (["run", "jog", "lauf", "treadmill", "cardio", "walk"], "laufen", ""),
 ]
+
+
+# ================= Mobil: Aufwärmen, Dehnen, Stabilisierung (2026-12-01) =================
+# Ohne Gerät. Ids beginnen mit „m_“, die App ordnet sie in Mobil.kt den Übungen zu (nicht über ZUORDNUNG).
+# Haltepositionen (Dehnen, Stabi) laufen langsam zwischen locker (x = 0) und voller Position (x = 1).
+SIN = lambda w: math.sin(math.radians(w))
+COS = lambda w: math.cos(math.radians(w))
+BODEN_Y = 104.0
+
+
+def _beine_stehen(x0=55):
+    return dict(fuss=(1, x0))
+
+
+def m_hampelmann(x):
+    hop = SIN(180 * x) * 2.5
+    return hal("vorn", huefte=(60, 57.3 - hop - 1.2 * x), o1=L(172, 14, x), u1=L(174, 6, x), s1=L(177, 166, x), w1=L(180, 170, x))
+
+
+arch("m_hampelmann", "vorn", m_hampelmann, dauer=0.6)
+
+
+def m_knieheben(x):
+    w = 360 * x
+    a1, a2 = max(0.0, SIN(w)), max(0.0, -SIN(w))
+    return hal(huefte=(55, 57.3 - 1.5 * max(a1, a2)), t=-2, s1=L(180, 92, a1), w1=L(180, 186, a1), f1=L(90, 120, a1),
+               s2=L(180, 92, a2), w2=L(180, 186, a2), f2=L(90, 120, a2),
+               o1=L(175, 125, a2) - 30 * a1, u1=L(120, 60, a2), o2=L(175, 125, a1) - 30 * a2, u2=L(120, 60, a1))
+
+
+arch("m_knieheben", "seite", m_knieheben, dauer=0.45, schluessel=13, zyklisch=True)
+
+
+def m_armkreisen(x):
+    w = 180 + 360 * x
+    return hal(fuss=(1, 52), o=w, u=w + 4)
+
+
+arch("m_armkreisen", "seite", m_armkreisen, dauer=0.9, schluessel=13, zyklisch=True)
+
+
+def m_bandziehen(x):
+    # Arme auf Schulterhöhe: vorn zusammen (verkürzt, zeigen zum Betrachter) → weit zur Seite
+    return hal("vorn", fuss=(1, 66), o1=88, u1=88, af=L(0.2, 1.0, x))
+
+
+arch("m_bandziehen", "vorn", m_bandziehen, dauer=1.4)
+
+
+def m_handgelenke(x):
+    return hal(fuss=(1, 50), o=172, u=92, h1=45 * SIN(360 * x), h2=45 * SIN(360 * x + 180))
+
+
+arch("m_handgelenke", "seite", m_handgelenke, dauer=0.8, schluessel=13, zyklisch=True)
+
+
+def _vierfuessler(t=74, knie_x=40, **kw):
+    """Vierfüßlerstand von der Seite, Kopf rechts: Knie am Boden, Hände unter den Schultern."""
+    p = hal(t=t, s=180, w=270, f=270, punkt=("K1", (knie_x, 101.5)), **kw)
+    g = gelenke("seite", p)
+    arm = []
+    for nr in (1, 2):
+        if "o%d" % nr not in kw:
+            arm.append((nr, (g["S0"][0] + (0.5 if nr == 1 else 1.5), 102.2), 1))
+    return hal(t=t, s=180, w=270, f=270, punkt=("K1", (knie_x, 101.5)), arm=arm, **kw)
+
+
+def m_katzekuh(x):
+    return _vierfuessler(t=L(78, 68, x), k=L(-28, 46, x))
+
+
+arch("m_katzekuh", "seite", m_katzekuh, dauer=2.4)
+
+
+def m_aufdrehen(x):
+    return _vierfuessler(t=74, k=L(30, -20, x), o2=L(196, 6, x), u2=L(250, 330, x))
+
+
+arch("m_aufdrehen", "seite", m_aufdrehen, dauer=1.8)
+
+
+def m_hueftkreisen(x):
+    w = 360 * x
+    hx, hy = 60 + 4.5 * SIN(w), 54.2 + 0.4 * COS(w)
+    return hal("vorn", huefte=(hx, hy), t=-6 * SIN(w), bein=[(1, (66.5, BODEN_V), -1), (2, (53.5, BODEN_V), 1)],
+               arm=[(1, (hx + 10, hy - 2), -1), (2, (hx - 10, hy - 2), 1)])
+
+
+arch("m_hueftkreisen", "vorn", m_hueftkreisen, dauer=1.0, schluessel=13, zyklisch=True)
+
+
+def m_beinpendel(x):
+    s = L(212, 108, x)
+    return hal(fuss=(2, 50), s1=s, w1=s + L(14, 2, x), f1=L(130, 80, x), o1=L(150, 205, x), u1=L(140, 200, x), o2=94, u2=94)
+
+
+arch("m_beinpendel", "seite", m_beinpendel, dauer=0.8, szene=[("linie", (84, 30), (84, 104), 2.6, "dunkel")])
+
+
+def m_beinpendel_seit(x):
+    s = L(150, 212, x)
+    return hal("vorn", fuss=(2, 54), s1=s, w1=s, o1=L(150, 170, x), o2=-150, u2=-150)
+
+
+arch("m_beinpendel_seit", "vorn", m_beinpendel_seit, dauer=0.8)
+
+
+def m_kniebeuge(x):
+    t = L(0, 40, x)
+    return hal(fuss=(1, 55), t=t, s=L(180, 97, x), w=L(180, 205, x), o=L(178, 88, x), u=L(178, 90, x))
+
+
+arch("m_kniebeuge", "seite", m_kniebeuge)
+
+
+def m_ausfall_dreh(x):
+    hy = L(56.9, 68, x)
+    return hal(huefte=(56, hy), t=L(0, 4, x), f1=90, f2=L(110, 128, x), o1=L(178, 60, x), u1=L(178, 60, x), o2=L(178, 120, x), u2=L(178, 110, x),
+               bein=[(1, (70, BODEN), -1), (2, (38, BODEN - L(0, 3, x)), -1)])
+
+
+arch("m_ausfall_dreh", "seite", m_ausfall_dreh, dauer=1.8)
+
+
+def _ausfall_tief(t, hx=54, hy=74):
+    return dict(huefte=(hx, hy), t=t, f1=90, f2=130, bein=[(1, (74, BODEN), -1), (2, (24, BODEN - 5.5), -1)])
+
+
+def m_weltbeste(x):
+    kw = _ausfall_tief(62)
+    p = hal(**kw)
+    g = gelenke("seite", p)
+    return hal(**kw, k=L(10, -50, x), o1=L(186, 2, x), u1=L(186, 2, x), arm=[(2, (g["A1"][0] - 6, 102.3), -1)])
+
+
+arch("m_weltbeste", "seite", m_weltbeste, dauer=2.0)
+
+
+def m_hueftbeuge(x):
+    t = L(0, 72, x)
+    p = hal(fuss=(1, 55), t=t, s=L(178, 164, x), w=184)
+    g = gelenke("seite", p)
+    return hal(fuss=(1, 55), t=t, s=L(178, 164, x), w=184, arm=[(1, (g["H"][0] + 6, g["H"][1] - 2), 1), (2, (g["H"][0] + 5, g["H"][1] - 2), 1)])
+
+
+arch("m_hueftbeuge", "seite", m_hueftbeuge)
+
+
+def m_raupe(x):
+    # Füße bleiben stehen, Hände wandern vom Fuß bis in den Liegestütz
+    A = (36.0, BODEN)
+    s = L(176, 254, x)
+    ds = d(s)
+    hu = (A[0] - ds[0] * (L_OS + L_US), A[1] - ds[1] * (L_OS + L_US))
+    t = L(150, 72, x)
+    hand = (L(56, 92, x), 102.3)
+    return hal(huefte=hu, t=t, k=L(-20, 10, x), s=s, w=s, f=L(90, 160, x), arm=[(1, hand, -1), (2, (hand[0] + 1, hand[1]), -1)])
+
+
+arch("m_raupe", "seite", m_raupe, dauer=2.4)
+
+
+def m_wadenheben(x):
+    return hal(huefte=(55, L(57.3, 53.6, x)), f=L(90, 132, x), o=176, u=176)
+
+
+arch("m_wadenheben", "seite", m_wadenheben, dauer=1.0)
+
+
+# ---------- Dehnen ----------
+def m_d_brust(x):
+    o = L(256, 276, x)
+    return hal(fuss=(1, 62), t=L(0, 8, x), o1=o, u1=o + 92, o2=176, u2=176)
+
+
+arch("m_d_brust", "seite", m_d_brust, dauer=3.0, szene=[("linie", (44, 10), (44, 104), 3.0, "dunkel")])
+
+
+def m_d_seitneigen(x):
+    t = L(-2, -24, x)
+    p = hal("vorn", fuss=(1, 66), t=t)
+    g = gelenke("vorn", p)
+    return hal("vorn", fuss=(1, 66), t=t, k=L(0, -8, x), o1=L(-20, -60, x), u1=L(-30, -72, x), arm=[(2, (g["H"][0] - 10, g["H"][1] - 2), 1)])
+
+
+arch("m_d_seitneigen", "vorn", m_d_seitneigen, dauer=3.0)
+
+
+def m_d_schulter(x):
+    o = L(-120, -88, x)
+    p = hal("vorn", fuss=(1, 66), o1=o, u1=o)
+    g = gelenke("vorn", p)
+    return hal("vorn", fuss=(1, 66), o1=o, u1=o, k=L(0, 8, x), arm=[(2, (g["E1"][0] + 1, g["E1"][1] + 1), 1)])
+
+
+arch("m_d_schulter", "vorn", m_d_schulter, dauer=3.0)
+
+
+def m_d_trizeps(x):
+    o = L(10, -12, x)
+    p = hal(fuss=(1, 56), o1=o, u1=L(150, 176, x))
+    g = gelenke("seite", p)
+    return hal(fuss=(1, 56), o1=o, u1=L(150, 176, x), k=12, arm=[(2, (g["E1"][0] + 1.5, g["E1"][1] - 1), -1)])
+
+
+arch("m_d_trizeps", "seite", m_d_trizeps, dauer=3.0)
+
+
+def m_d_bizeps(x):
+    o = L(246, 272, x)
+    return hal(fuss=(1, 62), t=L(0, 6, x), o1=o, u1=o, h1=-70, o2=176, u2=176)
+
+
+arch("m_d_bizeps", "seite", m_d_bizeps, dauer=3.0, szene=[("linie", (31, 10), (31, 104), 3.0, "dunkel")])
+
+
+def m_d_unterarm(x):
+    p = hal(fuss=(1, 50), o1=92, u1=92, h1=L(-20, -82, x))
+    g = gelenke("seite", p)
+    return hal(fuss=(1, 50), o1=92, u1=92, h1=L(-20, -82, x), arm=[(2, (g["HA1"][0] + 0.5, g["HA1"][1] - 1), -1)])
+
+
+arch("m_d_unterarm", "seite", m_d_unterarm, dauer=3.0)
+
+
+def m_d_nacken(x):
+    p = hal("vorn", fuss=(1, 66), k=L(0, -36, x))
+    g = gelenke("vorn", p)
+    return hal("vorn", fuss=(1, 66), k=L(0, -36, x), o1=176, u1=176, arm=[(2, (g["KOPF"][0] - 3, g["KOPF"][1] - 3), 1)])
+
+
+arch("m_d_nacken", "vorn", m_d_nacken, dauer=3.0)
+
+
+def m_d_quad(x):
+    w = L(300, 352, x)
+    p = hal(fuss=(2, 54), s1=L(184, 192, x), w1=w, f1=w + 80)
+    g = gelenke("seite", p)
+    return hal(fuss=(2, 54), s1=L(184, 192, x), w1=w, f1=w + 80, o2=110, u2=104, arm=[(1, (g["A1"][0] - 1, g["A1"][1]), 1)])
+
+
+arch("m_d_quad", "seite", m_d_quad, dauer=3.0)
+
+
+def m_d_hueftbeuger(x):
+    knie = (40.0, 101.5)
+    hx = L(48, 56, x)
+    dx = hx - knie[0]
+    hy = knie[1] - math.sqrt(max(L_OS * L_OS - dx * dx, 1))
+    s2 = winkel_zu((hx, hy), knie)
+    p = hal(huefte=(hx, hy), t=L(4, -6, x), s2=s2, w2=270, f2=270, bein=[(1, (78, BODEN), -1)])
+    g = gelenke("seite", p)
+    return hal(huefte=(hx, hy), t=L(4, -6, x), s2=s2, w2=270, f2=270, bein=[(1, (78, BODEN), -1)],
+               arm=[(1, (g["K1"][0] - 2, g["K1"][1] - 3), 1), (2, (g["K1"][0] - 3, g["K1"][1] - 2), 1)])
+
+
+arch("m_d_hueftbeuger", "seite", m_d_hueftbeuger, dauer=3.0)
+
+
+def m_d_beinbeuger(x):
+    ferse = (88.0, 80.0)
+    t = L(10, 48, x)
+    p = hal(fuss=(2, 50), t=t, bein=[(1, ferse, -1)], f1=40)
+    g = gelenke("seite", p)
+    ziel = (L(g["K1"][0], g["A1"][0] - 4, x * 0.6), L(g["K1"][1], g["A1"][1] - 1, x * 0.6) - 2)
+    return hal(fuss=(2, 50), t=t, k=10, bein=[(1, ferse, -1)], f1=40, arm=[(1, ziel, 1), (2, ziel, 1)])
+
+
+arch("m_d_beinbeuger", "seite", m_d_beinbeuger, dauer=3.0, szene=[("kasten", (82, 82, 100, 104))])
+
+
+def _liegen(t=-90, h=(56, 97.5), **kw):
+    return hal(t=t, huefte=h, **kw)
+
+
+def m_d_gesaess(x):
+    # Rückenlage, Kopf links: Bein 1 angewinkelt zur Brust gezogen, Knöchel 2 darüber (Figur 4, von der Seite)
+    kw = dict(s1=L(30, 4, x), w1=L(96, 84, x), f1=L(170, 160, x), s2=L(36, 14, x), w2=L(126, 110, x), f2=90, k=-8)
+    g = gelenke("seite", _liegen(**kw))
+    return _liegen(**kw, arm=[(1, (g["K1"][0] + 2, g["K1"][1] + 3), 1), (2, (g["K2"][0] + 1, g["K2"][1] + 3), 1)])
+
+
+arch("m_d_gesaess", "seite", m_d_gesaess, dauer=3.0)
+
+
+def m_d_schmetterling(x):
+    s = L(118, 104, x)
+    return hal("vorn", huefte=(60, 94), t=0, s1=s, w1=-128 + (s - 118) * 0.6, os=0.85, o1=L(170, 158, x), u1=L(150, 196, x),
+               k=L(0, 10, x))
+
+
+arch("m_d_schmetterling", "vorn", m_d_schmetterling, dauer=3.0)
+
+
+def m_d_waden(x):
+    t = L(18, 30, x)
+    hu = (L(54, 58, x), 59)
+    p = hal(huefte=hu, t=t, bein=[(1, (70, BODEN), -1), (2, (30, BODEN), -1)], f1=90, f2=L(110, 90, x))
+    g = gelenke("seite", p)
+    return hal(huefte=hu, t=t, bein=[(1, (70, BODEN), -1), (2, (30, BODEN), -1)], f1=90, f2=L(110, 90, x), k=-10,
+               arm=[(1, (92, g["S0"][1] - 2), -1), (2, (92, g["S0"][1] - 1), -1)])
+
+
+arch("m_d_waden", "seite", m_d_waden, dauer=3.0, szene=[("linie", (95, 10), (95, 104), 3.0, "dunkel")])
+
+
+def m_d_drehung(x):
+    # Rückenlage, Kopf links: oberes Knie sinkt über den Körper (von der Seite: Knie kommt zum Betrachter und nach unten)
+    return _liegen(s1=L(30, 70, x), w1=L(140, 122, x), f1=L(170, 180, x), os=L(1.0, 0.62, x), s2=88, w2=90, f2=10,
+                   o=-92, u=-92, k=L(0, -14, x))
+
+
+arch("m_d_drehung", "seite", m_d_drehung, dauer=3.0)
+
+
+def m_d_kobra(x):
+    t = L(90, 48, x)
+    p = hal(t=t, s=270, w=270, f=270, punkt=("H", (50, 98)))
+    g = gelenke("seite", p)
+    return hal(t=t, s=270, w=270, f=270, k=L(-6, -30, x), punkt=("H", (50, 98)),
+               arm=[(1, (g["S0"][0] + L(4, 2, x), 102.3), 1), (2, (g["S0"][0] + L(5, 3, x), 102.3), 1)])
+
+
+arch("m_d_kobra", "seite", m_d_kobra, dauer=3.0)
+
+
+def m_d_kind(x):
+    knie = (64.0, 101.5)
+    hu = (L(50, 44, x), L(84, 92, x))
+    s = winkel_zu(hu, knie)
+    t = L(70, 106, x)
+    return hal(huefte=hu, t=t, k=L(0, 20, x), s=s, w=270, f=270, os=math.hypot(knie[0] - hu[0], knie[1] - hu[1]) / L_OS,
+               arm=[(1, (L(96, 104, x), 102.3), -1), (2, (L(97, 105, x), 102.3), -1)])
+
+
+arch("m_d_kind", "seite", m_d_kind, dauer=3.0)
+
+
+# ---------- Stabilisierung ----------
+def m_seitstuetz(x, fuss_y=101.0):
+    # Seitstütz von vorn: Körper schräg, unterer Unterarm am Boden, Becken hebt sich
+    ell = (88.0, 101.2)
+    knick = L(14, 0, x)  # Becken hängt am Anfang durch
+    def fig(t):
+        return hal("vorn", t=t, s=t + 180 - knick, w=t + 180 - knick, o1=180, u1=90, punkt=("E1", ell), sym=False, o2=t - 30, u2=t - 30)
+    lo, hi = 30.0, 89.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if gelenke("vorn", fig(mid))["A1"][1] > fuss_y - 1.5:
+            lo = mid
+        else:
+            hi = mid
+    return fig((lo + hi) / 2)
+
+
+arch("m_seitstuetz", "vorn", m_seitstuetz, dauer=3.0)
+arch("m_kopenhagen", "vorn", lambda x: m_seitstuetz(x, fuss_y=86.0), dauer=3.0, szene=[("kasten", (0, 86, 26, 104))])
+
+
+def m_deadbug(x):
+    return _liegen(s1=L(4, 72, x), w1=L(92, 78, x), f1=L(150, 170, x), s2=4, w2=92, f2=150,
+                   o1=4, u1=4, o2=L(4, -84, x), u2=L(4, -84, x), k=-6)
+
+
+arch("m_deadbug", "seite", m_deadbug, dauer=1.8)
+
+
+def m_hollow(x):
+    return _liegen(t=L(-90, -78, x), s=L(78, 74, x), w=L(78, 74, x), f=L(150, 165, x), o=L(-90, -96, x), u=L(-90, -96, x),
+                   k=L(0, 14, x), h=(56, 98))
+
+
+arch("m_hollow", "seite", m_hollow, dauer=3.0)
+
+
+def m_birddog(x):
+    return _vierfuessler(t=74, o1=L(180, 86, x), u1=L(180, 86, x), s2=L(180, 268, x), w2=270 - 24 * SIN(180 * x), f2=L(270, 0, x))
+
+
+arch("m_birddog", "seite", m_birddog, dauer=2.0)
+
+
+def m_superman(x):
+    return hal(t=L(90, 76, x), s=L(270, 286, x), w=L(270, 288, x), f=L(270, 300, x), o=L(90, 74, x), u=L(90, 72, x), k=-14,
+               punkt=("H", (50, 98)))
+
+
+arch("m_superman", "seite", m_superman, dauer=2.0)
+
+
+def m_ytw(x):
+    # Bauchlage von oben gesehen (wie Rückansicht): Arme als Y, dann T, dann W
+    if x <= 0.5:
+        f = x / 0.5
+        return hal("hinten", fuss=(1, 66), o1=L(28, 90, f), u1=L(28, 90, f))
+    f = (x - 0.5) / 0.5
+    return hal("hinten", fuss=(1, 66), o1=L(90, 132, f), u1=L(90, 36, f))
+
+
+arch("m_ytw", "hinten", m_ytw, dauer=2.4)
+
+
+def m_pallof(x):
+    o, u = L(160, 90, x), L(60, 90, x)
+    return hal(fuss=(1, 52), t=0, s=176, w=184, o=o, u=u)
+
+
+arch("m_pallof", "seite", m_pallof, dauer=1.8, punkte=H2, anker=(60, 74), art="BAND")
+
+
+def m_einbeinstand(x):
+    w = 360 * x
+    return hal(huefte=(55 + 0.8 * SIN(w), 58.0), s1=100, w1=182, f1=100, s2=180 - 0.8 * SIN(w), w2=180, o1=L(150, 140, x), u1=150, o2=L(140, 150, x), u2=140,
+               t=1.2 * SIN(w))
+
+
+arch("m_einbeinstand", "seite", m_einbeinstand, dauer=2.4, schluessel=9, zyklisch=True)
+
+
+def m_seitschritte(x):
+    w = 360 * x
+    a = max(0.0, SIN(w))
+    b = max(0.0, -SIN(w))
+    hx = 60 + 2 * SIN(w)
+    return hal("vorn", huefte=(hx, 61.5), t=0, bein=[(1, (67 + 7 * a, BODEN_V), -1), (2, (53 - 7 * b, BODEN_V), 1)],
+               arm=[(1, (hx + 9, 60), -1), (2, (hx - 9, 60), 1)])
+
+
+arch("m_seitschritte", "vorn", m_seitschritte, dauer=1.1, schluessel=13, zyklisch=True)
+
+
+def m_wandsitz(x):
+    return hal(huefte=(42, 78.5), t=L(0, 2, x), s=90, w=180, f=90, o=L(176, 172, x), u=L(176, 170, x), k=L(0, -4, x))
+
+
+arch("m_wandsitz", "seite", m_wandsitz, dauer=3.0, szene=[("linie", (31, 10), (31, 104), 3.0, "dunkel")])
+
+
+# ================= Mobil 2: größerer Katalog (2026-12-13) =================
+# Fast alles ohne Gerät (Wunsch Bastian/Ela). Gleiche Regeln wie oben: x = 0 locker, x = 1 volle Position.
+def _wechsel(x):
+    """Für zyklische Bewegungen links/rechts im Wechsel: (a1, a2) je 0..1."""
+    w = 360 * x
+    return max(0.0, SIN(w)), max(0.0, -SIN(w))
+
+
+def m_seilspringen(x):
+    hop = 2.2 * x
+    return hal(huefte=(55, 57.3 - hop), f=L(96, 128, x), o=164, u=L(128, 112, x), h=L(-30, 30, x), s=L(178, 182, x), w=L(182, 178, x))
+
+
+arch("m_seilspringen", "seite", m_seilspringen, dauer=0.35)
+
+
+def m_anfersen(x):
+    a1, a2 = _wechsel(x)
+    return hal(huefte=(55, 57.3 - 1.2 * max(a1, a2)), t=2, s1=L(180, 192, a1), w1=L(180, 328, a1), f1=L(90, 250, a1),
+               s2=L(180, 192, a2), w2=L(180, 328, a2), f2=L(90, 250, a2),
+               o1=L(170, 145, a2) + 25 * a1, u1=L(120, 70, a2), o2=L(170, 145, a1) + 25 * a2, u2=L(120, 70, a1))
+
+
+arch("m_anfersen", "seite", m_anfersen, dauer=0.5, schluessel=13, zyklisch=True)
+
+
+def m_eisschnell(x):
+    p = SIN(360 * x)
+    a = (1 + p) / 2
+    hx = 60 + 9 * p
+    return hal("vorn", huefte=(hx, 58.5 - 1.5 * abs(p)), t=-10 * p, sym=False,
+               s1=L(178, 206, max(0.0, -p)), w1=L(180, 236, max(0.0, -p)), s2=-L(178, 206, max(0.0, p)), w2=-L(180, 236, max(0.0, p)),
+               o1=150 + 40 * p, u1=150 + 40 * p, o2=-150 + 40 * p, u2=-150 + 40 * p)
+
+
+arch("m_eisschnell", "vorn", m_eisschnell, dauer=1.2, schluessel=13, zyklisch=True)
+
+
+def m_boxen(x):
+    a1, a2 = _wechsel(x)
+    return hal(fuss=(1, 60), t=6, s1=176, w1=184, s2=192, w2=178, f2=110, k=-4,
+               o1=L(150, 92, a1), u1=L(28, 92, a1), o2=L(150, 92, a2), u2=L(28, 92, a2))
+
+
+arch("m_boxen", "seite", m_boxen, dauer=0.7, schluessel=13, zyklisch=True)
+
+
+def _stuetz_hoch(hx=50.0, hy=81.0, t=63.0, **kw):
+    """Hoher Stütz von der Seite, Kopf rechts: Hände unter den Schultern auf dem Boden, Beine lang nach hinten."""
+    base = dict(huefte=(hx, hy), t=t, s=243, w=243, f=200)
+    base.update(kw)
+    g = gelenke("seite", hal(**base))
+    hand = g["S0"][0] + 1.0
+    arm = [(1, (hand, 102.3), -1), (2, (hand + 1.0, 102.3), -1)]
+    return hal(arm=arm, **base)
+
+
+def m_bergsteiger(x):
+    a1, a2 = _wechsel(x)
+    return _stuetz_hoch(s1=L(243, 128, a1), w1=L(243, 236, a1), s2=L(243, 128, a2), w2=L(243, 236, a2))
+
+
+arch("m_bergsteiger", "seite", m_bergsteiger, dauer=0.7, schluessel=13, zyklisch=True)
+
+
+def m_seitschritt_arme(x):
+    a, b = _wechsel(x)
+    hx = 60 + 3 * (a - b)
+    return hal("vorn", huefte=(hx, 57.6), bein=[(1, (67 + 8 * a, BODEN_V), -1), (2, (53 - 8 * b, BODEN_V), 1)],
+               o1=L(172, 92, a + b), u1=L(172, 92, a + b))
+
+
+arch("m_seitschritt_arme", "vorn", m_seitschritt_arme, dauer=1.0, schluessel=13, zyklisch=True)
+
+
+def m_knie_ellbogen(x):
+    a1, a2 = _wechsel(x)
+    return hal(huefte=(55, 57.3), t=6 * (a1 + a2), k=8 * (a1 + a2),
+               s1=L(180, 82, a1), w1=L(180, 176, a1), f1=L(90, 120, a1), s2=L(180, 82, a2), w2=L(180, 176, a2), f2=L(90, 120, a2),
+               o1=L(325, 150, a2), u1=L(110, 20, a2), o2=L(325, 150, a1), u2=L(110, 20, a1))
+
+
+arch("m_knie_ellbogen", "seite", m_knie_ellbogen, dauer=1.1, schluessel=13, zyklisch=True)
+
+
+# ---------- Aufwärmen: Gelenke ----------
+def m_9090(x):
+    # Sitzen von vorn, Füße weit: beide Knie oben, dann sinken beide zur rechten Seite (90/90)
+    hx, hy = 60.0, 93.0
+    kw = dict(sym=False, os=L(0.55, 0.9, x), s1=L(30, 104, x), w1=L(160, 200, x), s2=L(-30, 62, x), w2=L(-160, -210, x), t=L(0, -6, x))
+    return hal("vorn", huefte=(hx, hy), **kw, o1=152, u1=150, o2=-152, u2=-150)
+
+
+arch("m_9090", "vorn", m_9090, dauer=2.2)
+
+
+def m_sprunggelenk(x):
+    hu = (L(50, 58, x), L(62, 66, x))
+    p = hal(huefte=hu, t=L(6, 10, x), f1=90, f2=110, bein=[(1, (72, BODEN), -1), (2, (40, BODEN - 2), -1)])
+    g = gelenke("seite", p)
+    return hal(huefte=hu, t=L(6, 10, x), f1=90, f2=110, bein=[(1, (72, BODEN), -1), (2, (40, BODEN - 2), -1)],
+               arm=[(1, (91, g["S0"][1] + 2), -1), (2, (91, g["S0"][1] + 3), -1)])
+
+
+arch("m_sprunggelenk", "seite", m_sprunggelenk, dauer=1.6, szene=[("linie", (94, 10), (94, 104), 3.0, "dunkel")])
+
+
+def m_armschwung_ueber(x):
+    o = L(160, -20, x)
+    return hal(fuss=(1, 54), o=o, u=o)
+
+
+arch("m_armschwung_ueber", "seite", m_armschwung_ueber, dauer=2.0)
+
+
+def m_wandengel(x):
+    return hal("vorn", fuss=(1, 66), o1=L(112, 30, x), u1=L(4, 20, x))
+
+
+arch("m_wandengel", "vorn", m_wandengel, dauer=2.2)
+
+
+def m_kopfnicken(x):
+    return hal(fuss=(1, 55), k=L(-28, 28, x), o=176, u=176)
+
+
+arch("m_kopfnicken", "seite", m_kopfnicken, dauer=2.0)
+
+
+def m_rumpfdrehen(x):
+    return hal(fuss=(1, 55), o1=90, u1=90, o2=270, u2=270, af=L(1.0, 0.15, x), k=0)
+
+
+arch("m_rumpfdrehen", "seite", m_rumpfdrehen, dauer=1.2)
+
+
+def m_seitbeuge(x):
+    t = L(-20, 20, x)
+    p = hal("vorn", fuss=(1, 66), t=t)
+    g = gelenke("vorn", p)
+    return hal("vorn", fuss=(1, 66), t=t, k=t * 0.3, arm=[(1, (g["H"][0] + 9, g["H"][1] - 2), -1), (2, (g["H"][0] - 9, g["H"][1] - 2), 1)])
+
+
+arch("m_seitbeuge", "vorn", m_seitbeuge, dauer=2.0)
+
+
+def m_schulterkreisen(x):
+    w = 360 * x
+    return hal(fuss=(1, 55), z=1.6 * COS(w), o=182 + 10 * SIN(w), u=182 + 8 * SIN(w))
+
+
+arch("m_schulterkreisen", "seite", m_schulterkreisen, dauer=1.0, schluessel=13, zyklisch=True)
+
+
+def m_tor(x):
+    kw = dict(sym=False, s1=L(150, 96, x), w1=L(180, 176, x), s2=-180, w2=-180, o2=-176, u2=-176)
+    p = hal("vorn", fuss=(2, 54), **kw)
+    g = gelenke("vorn", p)
+    return hal("vorn", fuss=(2, 54), **kw,
+               arm=[(1, (g["H"][0] + 9, g["H"][1] - 2), -1), (2, (g["H"][0] - 9, g["H"][1] - 2), 1)])
+
+
+arch("m_tor", "vorn", m_tor, dauer=1.6)
+
+
+def _breit(x, hx, hy, fl=40.0, fr=80.0):
+    p = hal("vorn", huefte=(hx, hy), bein=[(1, (fr, BODEN_V), -1), (2, (fl, BODEN_V), 1)])
+    g = gelenke("vorn", p)
+    return hal("vorn", huefte=(hx, hy), bein=[(1, (fr, BODEN_V), -1), (2, (fl, BODEN_V), 1)],
+               arm=[(1, (g["S0"][0] + 2, g["S0"][1] + 8), -1), (2, (g["S0"][0] - 2, g["S0"][1] + 8), 1)])
+
+
+arch("m_kosaken", "vorn", lambda x: _breit(x, L(60, 74, x), L(58, 76, x), 38, 84), dauer=1.8)
+arch("m_seitausfall", "vorn", lambda x: _breit(x, L(60, 70, x), L(58, 68, x), 42, 80), dauer=1.6)
+arch("m_sumo", "vorn", lambda x: _breit(x, 60, L(58, 72, x), 44, 76), dauer=1.6)
+
+
+def m_ausfall_ueberkopf(x):
+    hy = L(56.9, 70, x)
+    return hal(huefte=(56, hy), t=L(0, -4, x), f1=90, f2=L(110, 130, x), o=L(178, 2, x), u=L(178, 2, x),
+               bein=[(1, (72, BODEN), -1), (2, (36, BODEN - L(0, 4, x)), -1)])
+
+
+arch("m_ausfall_ueberkopf", "seite", m_ausfall_ueberkopf, dauer=1.8)
+
+
+def m_spiderman(x):
+    g0 = gelenke("seite", _stuetz_hoch())
+    ziel = (L(g0["A1"][0], g0["S0"][0] - 5, x), L(g0["A1"][1], BODEN, x))
+    return _stuetz_hoch(hy=L(81, 86, x), bein=[(1, ziel, 1)], f1=L(200, 90, x))
+
+
+arch("m_spiderman", "seite", m_spiderman, dauer=1.8)
+
+
+def m_hund_dyn(x):
+    hand, fuss = (78.0, 102.3), (10.0, BODEN)
+    hu = (L(50, 33, x), L(81, 64, x))
+    t = L(63, 125, x)
+    return hal(huefte=hu, t=t, k=L(0, 30, x), f=L(200, 120, x), bein=[(1, fuss, 1), (2, (fuss[0] + 1, fuss[1]), 1)],
+               arm=[(1, hand, -1), (2, (hand[0] + 1, hand[1]), -1)])
+
+
+arch("m_hund_dyn", "seite", m_hund_dyn, dauer=2.2)
+
+
+def m_buch(x):
+    # Arme weit öffnen und vor der Brust überkreuzen (Brust und oberer Rücken)
+    return hal("vorn", fuss=(1, 66), sym=False, o1=L(92, 128, x), u1=L(92, 244, x), o2=L(-92, -128, x), u2=L(-92, -238, x))
+
+
+arch("m_buch", "vorn", m_buch, dauer=1.4)
+
+
+def m_handgelenk_vf(x):
+    g0 = gelenke("seite", hal(t=74, s=180, w=270, f=270, punkt=("K1", (40, 101.5))))
+    hand = g0["S0"][0] + 1
+    return hal(t=74, s=L(180, 158, x), w=270, f=270, punkt=("K1", (40, 101.5)), arm=[(1, (hand, 102.2), 1), (2, (hand + 1, 102.2), 1)])
+
+
+arch("m_handgelenk_vf", "seite", m_handgelenk_vf, dauer=2.0)
+
+
+# ---------- Aufwärmen: Aktivieren ----------
+def m_rudern_frei(x):
+    return hal(fuss=(1, 52), t=L(4, 0, x), o=L(92, 205, x), u=L(92, 86, x))
+
+
+arch("m_rudern_frei", "seite", m_rudern_frei, dauer=1.4)
+
+
+def m_yheben(x):
+    return hal(fuss=(1, 52), t=0, o=L(176, 12, x), u=L(176, 12, x))
+
+
+arch("m_yheben", "seite", m_yheben, dauer=1.6)
+
+
+def m_skapula(x):
+    return _stuetz_hoch(z=L(-1.8, 1.8, x), hy=L(81.5, 80.5, x))
+
+
+arch("m_skapula", "seite", m_skapula, dauer=1.4)
+
+
+def m_halo(x):
+    w = 360 * x
+    hand = (60 + 12 * SIN(w), 16 + 7 * COS(w))
+    return hal("vorn", fuss=(1, 66), k=0, arm=[(1, (hand[0] + 1, hand[1]), -1), (2, (hand[0] - 1, hand[1]), 1)])
+
+
+arch("m_halo", "vorn", m_halo, dauer=2.0, schluessel=13, zyklisch=True, punkte=H2)
+
+
+def m_latzug_frei(x):
+    return hal("vorn", fuss=(1, 66), o1=L(18, 118, x), u1=L(12, 10, x))
+
+
+arch("m_latzug_frei", "vorn", m_latzug_frei, dauer=1.6)
+
+
+def m_huepfer(x):
+    return hal(huefte=(55, 57.3 - 2.0 * x), f=L(96, 128, x), o=L(186, 168, x), u=L(186, 160, x), s=L(176, 182, x), w=L(184, 178, x))
+
+
+arch("m_huepfer", "seite", m_huepfer, dauer=0.4)
+
+
+# ---------- Dehnen (Mobil 2) ----------
+def m_d_taube(x):
+    hu = (52.0, 86.0)
+    t = L(8, 72, x)
+    kw = dict(huefte=hu, t=t, k=L(0, 20, x), sym=False, s1=130, w1=262, f1=262, f2=270, bein=[(2, (8, BODEN - 1), 1)])
+    g = gelenke("seite", hal(**kw))
+    hand = (L(g["S0"][0] + 2, 94, x), 102.3)
+    return hal(**kw, arm=[(1, hand, -1), (2, (hand[0] + 1, hand[1]), -1)])
+
+
+arch("m_d_taube", "seite", m_d_taube, dauer=3.0)
+
+
+def m_d_hund(x):
+    hand, fuss = (78.0, 102.3), (10.0, BODEN)
+    hu = (L(34, 31, x), L(65, 62, x))
+    return hal(huefte=hu, t=L(124, 132, x), k=30, f=L(120, 100, x), bein=[(1, fuss, 1), (2, (fuss[0] + 1, fuss[1]), 1)],
+               arm=[(1, hand, -1), (2, (hand[0] + 1, hand[1]), -1)])
+
+
+arch("m_d_hund", "seite", m_d_hund, dauer=3.0)
+
+
+def m_d_sphinx(x):
+    t = L(76, 62, x)
+    kw = dict(t=t, s=270, w=270, f=270, k=L(-4, -24, x), punkt=("H", (46, 98)))
+    g = gelenke("seite", hal(**kw))
+    return hal(**kw, arm=[(1, (g["S0"][0] + 13, 102.3), 1), (2, (g["S0"][0] + 14, 102.3), 1)])
+
+
+arch("m_d_sphinx", "seite", m_d_sphinx, dauer=3.0)
+arch("m_d_seitausfall", "vorn", lambda x: _breit(x, L(62, 73, x), L(60, 73, x), 38, 84), dauer=3.0)
+
+
+def m_d_frosch(x):
+    # Unterarme am Boden, Knie weit (von der Seite), Po sinkt nach hinten
+    t = L(92, 100, x)
+    kw = dict(t=t, s=L(176, 150, x), w=270, f=270, k=-10, punkt=("K1", (46, 101.5)))
+    g = gelenke("seite", hal(**kw))
+    return hal(**kw, arm=[(1, (g["S0"][0] + 14, 102.3), 1), (2, (g["S0"][0] + 15, 102.3), 1)])
+
+
+arch("m_d_frosch", "seite", m_d_frosch, dauer=3.0)
+
+
+def m_d_vorbeuge_sitz(x):
+    t = L(6, 66, x)
+    return hal(huefte=(40, 97.5), t=t, k=L(0, 20, x), s=90, w=90, f=0, arm=[(1, (L(70, 88, x), 94), -1), (2, (L(71, 89, x), 94), -1)])
+
+
+arch("m_d_vorbeuge_sitz", "seite", m_d_vorbeuge_sitz, dauer=3.0)
+
+
+def m_d_graetsche(x):
+    t = L(0, -26, x)
+    return hal("vorn", huefte=(60, 96), t=t, s1=96, w1=96, s2=-96, w2=-96, o1=L(150, -20, x) + t, u1=L(150, -40, x) + t,
+               o2=L(-150, -150, x), u2=L(-150, -170, x), sym=False)
+
+
+arch("m_d_graetsche", "vorn", m_d_graetsche, dauer=3.0)
+
+
+def m_d_beinbeuger_liegen(x):
+    s = L(70, 4, x)
+    kw = dict(h=(52, 97.5), s1=s, w1=s, f1=s - 90, s2=90, w2=90, f2=0)
+    g = gelenke("seite", _liegen(**kw))
+    ziel = (g["K1"][0] + 1, g["K1"][1] + 4)
+    return _liegen(**kw, arm=[(1, ziel, 1), (2, (ziel[0] + 1, ziel[1] + 1), 1)])
+
+
+arch("m_d_beinbeuger_liegen", "seite", m_d_beinbeuger_liegen, dauer=3.0)
+
+
+def m_d_quad_seitlage(x):
+    # Bauchlage, Kopf rechts: Ferse zum Po, Hand fasst den Fuß
+    kw = dict(t=88, s=270, w=270, f=270, sym=False, w1=L(300, 372, x), f1=L(210, 282, x), k=-10, punkt=("H", (48, 98)), o2=93, u2=93)
+    g = gelenke("seite", hal(**kw))
+    return hal(**kw, arm=[(1, (g["A1"][0] + 0.5, g["A1"][1] - 0.5), 1)])
+
+
+arch("m_d_quad_seitlage", "seite", m_d_quad_seitlage, dauer=3.0)
+
+
+def m_d_hocke(x):
+    return hal(fuss=(1, 56), t=L(36, 28, x), k=-10, s=L(104, 88, x), w=L(204, 212, x), f=90, o=L(140, 128, x), u=L(40, 24, x))
+
+
+arch("m_d_hocke", "seite", m_d_hocke, dauer=3.0)
+
+
+def m_d_waden_stufe(x):
+    return hal(punkt=("T1", (72, 89.6)), f=L(92, 62, x), o=176, u=176, t=2)
+
+
+arch("m_d_waden_stufe", "seite", m_d_waden_stufe, dauer=3.0, szene=[("kasten", (66, 90, 104, 104))])
+
+
+def m_d_schienbein(x):
+    knie = (62.0, 101.5)
+    t = L(4, -24, x)
+    kw = dict(t=t, k=L(0, -8, x), s=L(102, 96, x), w=270, f=270, punkt=("K1", knie))
+    g = gelenke("seite", hal(**kw))
+    return hal(**kw, arm=[(1, (g["H"][0] - 11, 102.3), -1), (2, (g["H"][0] - 12, 102.3), -1)])
+
+
+arch("m_d_schienbein", "seite", m_d_schienbein, dauer=3.0)
+
+
+def m_d_drehsitz(x):
+    kw = dict(huefte=(46, 97.5), t=L(2, -6, x), sym=False, s1=L(52, 36, x), w1=162, f1=90, s2=90, w2=90, f2=0, k=L(0, -14, x))
+    g = gelenke("seite", hal(**kw))
+    return hal(**kw, arm=[(1, (g["K1"][0] + 1, g["K1"][1] + 2), 1), (2, (g["H"][0] - 12, 102.3), -1)])
+
+
+arch("m_d_drehsitz", "seite", m_d_drehsitz, dauer=3.0)
+
+
+def m_d_figur4(x):
+    return hal(fuss=(2, 54), t=L(4, 32, x), k=-6, sym=False, s2=L(176, 146, x), w2=L(184, 204, x), f2=90,
+               s1=L(150, 102, x), w1=L(210, 268, x), f1=L(120, 180, x), o=L(150, 110, x), u=L(140, 100, x))
+
+
+arch("m_d_figur4", "seite", m_d_figur4, dauer=3.0)
+
+
+def m_d_couch(x):
+    knie = (36.0, 101.5)
+    hx = L(48, 40, x)
+    dx = hx - knie[0]
+    hy = knie[1] - math.sqrt(max(L_OS * L_OS - dx * dx, 1))
+    s2 = winkel_zu((hx, hy), knie)
+    return hal(huefte=(hx, hy), t=L(24, 2, x), s2=s2, w2=4, f2=4, bein=[(1, (76, BODEN), -1)], o=L(150, 176, x), u=L(110, 176, x))
+
+
+arch("m_d_couch", "seite", m_d_couch, dauer=3.0, szene=[("linie", (31, 50), (31, 104), 3.0, "dunkel")])
+
+
+def m_d_halbmond(x):
+    t = L(0, -22, x)
+    return hal("vorn", fuss=(1, 66), t=t, k=t * 0.4, sym=False, o1=t + 8, u1=t + 2, o2=t - 8, u2=t - 2)
+
+
+arch("m_d_halbmond", "vorn", m_d_halbmond, dauer=3.0)
+
+
+def m_d_haende_ruecken(x):
+    o = L(194, 224, x)
+    return hal(fuss=(1, 55), t=L(0, 8, x), k=L(0, -12, x), o=o, u=o + 4)
+
+
+arch("m_d_haende_ruecken", "seite", m_d_haende_ruecken, dauer=3.0)
+
+
+def m_d_lat_wand(x):
+    t = L(36, 86, x)
+    return hal(fuss=(1, 52), t=t, k=L(0, 10, x), s=L(176, 166, x), w=184, arm=[(1, (93, L(56, 58, x)), -1), (2, (93, L(57, 59, x)), -1)])
+
+
+arch("m_d_lat_wand", "seite", m_d_lat_wand, dauer=3.0, szene=[("linie", (96, 10), (96, 104), 3.0, "dunkel")])
+
+
+def m_d_lat_bank(x):
+    t = L(72, 100, x)
+    return hal(t=t, k=L(0, 20, x), s=180, w=270, f=270, punkt=("K1", (38, 101.5)), arm=[(1, (96, 81), -1), (2, (97, 81), -1)])
+
+
+arch("m_d_lat_bank", "seite", m_d_lat_bank, dauer=3.0, szene=[("kasten", (86, 82, 112, 104))])
+
+
+def m_d_faden(x):
+    return _vierfuessler(t=L(74, 90, x), k=L(0, 30, x), o2=L(176, 262, x), u2=L(176, 266, x))
+
+
+arch("m_d_faden", "seite", m_d_faden, dauer=3.0)
+
+
+def m_d_schulter_innen(x):
+    return hal(fuss=(1, 55), o1=L(196, 212, x), u1=L(300, 345, x), o2=176, u2=176, k=-4)
+
+
+arch("m_d_schulter_innen", "seite", m_d_schulter_innen, dauer=3.0)
+
+
+def m_d_nacken_vor(x):
+    k = L(0, 42, x)
+    g = gelenke("seite", hal(fuss=(1, 55), k=k))
+    return hal(fuss=(1, 55), k=k, arm=[(1, (g["KOPF"][0] - 3, g["KOPF"][1] - 3), -1), (2, (g["KOPF"][0] - 4, g["KOPF"][1] - 3), -1)])
+
+
+arch("m_d_nacken_vor", "seite", m_d_nacken_vor, dauer=3.0)
+
+
+def m_d_rueckbeuge(x):
+    t = L(0, -20, x)
+    g = gelenke("seite", hal(fuss=(1, 55), t=t))
+    return hal(fuss=(1, 55), t=t, k=L(0, -18, x), arm=[(1, (g["H"][0] - 6, g["H"][1] - 4), 1), (2, (g["H"][0] - 7, g["H"][1] - 4), 1)])
+
+
+arch("m_d_rueckbeuge", "seite", m_d_rueckbeuge, dauer=3.0)
+
+
+def m_d_unterarm_boden(x):
+    kw = dict(t=72, s=L(176, 190, x), w=270, f=270, punkt=("K1", (40, 101.5)), k=-6)
+    g = gelenke("seite", hal(**kw))
+    return hal(**kw, arm=[(1, (g["S0"][0] - 3, 102.3), 1), (2, (g["S0"][0] - 2, 102.3), 1)])
+
+
+arch("m_d_unterarm_boden", "seite", m_d_unterarm_boden, dauer=3.0)
+
+
+def m_d_baby(x):
+    kw = dict(h=(60, 97.5), s=L(10, -36, x), w=L(60, 6, x), f=L(150, 90, x), k=-10)
+    g = gelenke("seite", _liegen(**kw))
+    return _liegen(**kw, arm=[(1, (g["A1"][0], g["A1"][1] + 1), 1), (2, (g["A2"][0] + 1, g["A2"][1] + 1), 1)])
+
+
+arch("m_d_baby", "seite", m_d_baby, dauer=3.0)
+
+
+def m_d_knie_brust(x):
+    kw = dict(h=(58, 97.5), s=L(24, -20, x), w=L(120, 100, x), f=L(170, 190, x), k=-8)
+    g = gelenke("seite", _liegen(**kw))
+    return _liegen(**kw, arm=[(1, (g["K1"][0] + 3, g["K1"][1] + 4), 1), (2, (g["K2"][0] + 4, g["K2"][1] + 4), 1)])
+
+
+arch("m_d_knie_brust", "seite", m_d_knie_brust, dauer=3.0)
+
+
+def m_d_katzenbuckel(x):
+    kw = dict(fuss=(1, 52), t=L(30, 48, x), k=L(0, 40, x), s=164, w=192)
+    g = gelenke("seite", hal(**kw))
+    return hal(**kw, arm=[(1, (g["K1"][0] + 2, g["K1"][1]), -1), (2, (g["K1"][0] + 3, g["K1"][1]), -1)])
+
+
+arch("m_d_katzenbuckel", "seite", m_d_katzenbuckel, dauer=3.0)
+
+
+def m_d_zehen(x):
+    kw = dict(t=L(10, 0, x), s=L(160, 128, x), w=262, f=L(200, 180, x), punkt=("K1", (60, 101.5)))
+    g = gelenke("seite", hal(**kw))
+    return hal(**kw, arm=[(1, (g["K1"][0] - 3, g["K1"][1] - 6), 1), (2, (g["K1"][0] - 4, g["K1"][1] - 6), 1)])
+
+
+arch("m_d_zehen", "seite", m_d_zehen, dauer=3.0)
+
+
+def m_d_brust_hoch(x):
+    o = L(214, 232, x)
+    return hal(fuss=(1, 60), t=L(0, 8, x), o1=o, u1=o + 120, o2=176, u2=176)
+
+
+arch("m_d_brust_hoch", "seite", m_d_brust_hoch, dauer=3.0, szene=[("linie", (40, 10), (40, 104), 3.0, "dunkel")])
+
+
+def m_d_beine_wand(x):
+    return _liegen(h=(54, 97.5), s=L(8, 2, x), w=L(-30, 2, x), f=L(60, 90, x), o=L(-90, -60, x), u=L(-90, -60, x))
+
+
+arch("m_d_beine_wand", "seite", m_d_beine_wand, dauer=3.0, szene=[("linie", (66, 30), (66, 104), 3.0, "dunkel")])
+
+
+# ---------- Stabilisierung (Mobil 2) ----------
+def _unterarm(knie=False, **extra):
+    """Unterarmstütz, Kopf rechts: Ellbogen senkrecht unter der Schulter. knie: auf den Knien statt den Zehen."""
+    def fig(n):
+        if knie:
+            kw = dict(t=90 - n, s=270 - n - 22, w=270, f=270, k=-10, o=180, u=90, punkt=("K1", (30, 101.5)))
+        else:
+            kw = dict(t=90 - n, s=270 - n, w=270 - n, f=190, k=-10, o=180, u=90, punkt=("T1", (12, 103.5)))
+        kw.update(extra)
+        return kw
+    lo, hi = 2.0, 40.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if gelenke("seite", hal(**fig(mid)))["E1"][1] > 101.2:
+            lo = mid
+        else:
+            hi = mid
+    return hal(**fig((lo + hi) / 2))
+
+
+arch("m_unterarm_knie", "seite", lambda x: _unterarm(True, k=L(-8, -12, x)), dauer=3.0)
+arch("m_stuetz_hoch", "seite", lambda x: _stuetz_hoch(hy=L(81.5, 80.5, x), k=L(0, -4, x)), dauer=3.0)
+
+
+def m_stuetz_tippen(x):
+    a1, a2 = _wechsel(x)
+    g = gelenke("seite", _stuetz_hoch())
+    hand = g["S0"][0] + 1.0
+    z1 = (L(hand, g["S0"][0] - 1, a1), L(102.3, g["S0"][1] + 2, a1))
+    z2 = (L(hand + 1, g["S0"][0], a2), L(102.3, g["S0"][1] + 2, a2))
+    return hal(huefte=(50, 81), t=63, s=243, w=243, f=200, arm=[(1, z1, -1 if a1 < 0.5 else 1), (2, z2, -1 if a2 < 0.5 else 1)])
+
+
+arch("m_stuetz_tippen", "seite", m_stuetz_tippen, dauer=1.6, schluessel=13, zyklisch=True)
+
+
+def m_unterarm_bein(x):
+    p = _unterarm()
+    p = list(p)
+    p[IX["s1"]] = p[IX["s1"]] + 16 * x
+    p[IX["w1"]] = p[IX["w1"]] + 16 * x
+    return p
+
+
+arch("m_unterarm_bein", "seite", m_unterarm_bein, dauer=2.0)
+
+
+def _seitstuetz_knie(x, top=None):
+    ell = (88.0, 101.2)
+    knick = L(14, 0, x)
+    def fig(t):
+        kw = dict(t=t, s=t + 180 - knick, w=t + 250 - knick, o1=180, u1=90, punkt=("E1", ell), sym=False, o2=t - 30, u2=t - 30)
+        if top is not None:
+            kw["o2"], kw["u2"] = top
+        return hal("vorn", **kw)
+    lo, hi = 20.0, 89.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if gelenke("vorn", fig(mid))["K1"][1] > 100.0:
+            lo = mid
+        else:
+            hi = mid
+    return fig((lo + hi) / 2)
+
+
+
+
+def m_seitstuetz_dreh(x):
+    p = list(m_seitstuetz(1.0))
+    t = p[IX["t"]]
+    p[IX["o2"]] = L(t - 40, t + 150, x)
+    p[IX["u2"]] = L(t - 40, t + 160, x)
+    return p
+
+
+arch("m_seitstuetz_dreh", "vorn", m_seitstuetz_dreh, dauer=2.2)
+
+
+def m_rueckstuetz(x):
+    t = L(-30, -70, x)
+    hu = (50, L(96, 84, x))
+    g = gelenke("seite", hal(huefte=hu, t=t))
+    return hal(huefte=hu, t=t, k=L(0, 20, x), f=0, bein=[(1, (92, BODEN), 1), (2, (93, BODEN), 1)],
+               arm=[(1, (g["S0"][0] - 2, 102.3), 1), (2, (g["S0"][0] - 1, 102.3), 1)])
+
+
+arch("m_rueckstuetz", "seite", m_rueckstuetz, dauer=2.4)
+
+
+def m_deadbug_leicht(x):
+    a1, a2 = _wechsel(x)
+    return _liegen(s1=L(4, 72, a1), w1=L(92, 80, a1), f1=L(150, 170, a1), s2=L(4, 72, a2), w2=L(92, 80, a2), f2=L(150, 170, a2),
+                   o=4, u=4, k=-6)
+
+
+arch("m_deadbug_leicht", "seite", m_deadbug_leicht, dauer=2.4, schluessel=13, zyklisch=True)
+
+
+def m_fersentippen(x):
+    a1, a2 = _wechsel(x)
+    return _liegen(s1=L(4, 26, a1), w1=L(92, 160, a1), f1=L(150, 100, a1), s2=L(4, 26, a2), w2=L(92, 160, a2), f2=L(150, 100, a2),
+                   o=96, u=96, k=-6)
+
+
+arch("m_fersentippen", "seite", m_fersentippen, dauer=2.0, schluessel=13, zyklisch=True)
+
+
+def m_hollow_schaukel(x):
+    w = SIN(360 * x)
+    return _liegen(t=-80 + 6 * w, s=74 + 6 * w, w=74 + 6 * w, f=160, o=-96 + 6 * w, u=-96 + 6 * w, k=12, h=(56, 98 + 0.6 * abs(w)))
+
+
+arch("m_hollow_schaukel", "seite", m_hollow_schaukel, dauer=1.2, schluessel=13, zyklisch=True)
+
+
+def m_baerenstand(x):
+    return _vierfuessler(t=74, s=180, w=270, f=200, knie_x=40 + 0 * x, k=-6) if x == 0 else _baer(x)
+
+
+def _baer(x):
+    knie = (40.0, L(101.5, 97.0, x))
+    p = hal(t=74, s=180, w=270, f=L(270, 200, x), punkt=("K1", knie))
+    g = gelenke("seite", p)
+    return hal(t=74, s=180, w=270, f=L(270, 200, x), punkt=("K1", knie), arm=[(1, (g["S0"][0] + 0.5, 102.2), 1), (2, (g["S0"][0] + 1.5, 102.2), 1)])
+
+
+arch("m_baerenstand", "seite", _baer, dauer=3.0)
+
+
+def m_birddog_ellbogen(x):
+    return _vierfuessler(t=74, k=L(0, 20, x), o1=L(86, 196, x), u1=L(86, 150, x), s2=L(268, 128, x), w2=L(270, 230, x), f2=L(0, 200, x))
+
+
+arch("m_birddog_ellbogen", "seite", m_birddog_ellbogen, dauer=2.0)
+
+
+def m_schwimmer(x):
+    w = SIN(360 * x)
+    return hal(t=80, s1=276 + 8 * w, w1=278 + 8 * w, s2=276 - 8 * w, w2=278 - 8 * w, f=300, o1=82 - 10 * w, u1=82 - 10 * w,
+               o2=82 + 10 * w, u2=82 + 10 * w, k=-14, punkt=("H", (50, 98)))
+
+
+arch("m_schwimmer", "seite", m_schwimmer, dauer=1.0, schluessel=13, zyklisch=True)
+
+
+def m_schneeengel(x):
+    o = L(84, -84, x)
+    return hal(t=80, s=278, w=280, f=300, o=o, u=o, af=0.35 + 0.65 * abs(1 - 2 * x), k=-14, punkt=("H", (50, 98)))
+
+
+arch("m_schneeengel", "seite", m_schneeengel, dauer=2.4, schluessel=9)
+
+
+def m_band_diagonal(x):
+    return hal("vorn", fuss=(1, 66), sym=False, o1=L(200, 40, x), u1=L(200, 40, x), o2=L(20, -140, x), u2=L(20, -140, x))
+
+
+arch("m_band_diagonal", "vorn", m_band_diagonal, dauer=1.6)
+arch("m_wand_w", "vorn", lambda x: m_wandengel(0.12 * x), dauer=3.0)
+
+
+def m_wand_plus(x):
+    t = 22
+    p = hal(fuss=(1, 46), t=t, s=158, w=158)
+    g = gelenke("seite", p)
+    wand = g["S0"][0] + 32
+    return hal(fuss=(1, 46), t=t, s=158, w=158, z=L(-1.6, 1.6, x), arm=[(1, (wand, g["S0"][1] + 1), -1), (2, (wand, g["S0"][1] + 2), -1)])
+
+
+_WAND_PLUS = round(gelenke("seite", hal(fuss=(1, 46), t=22, s=158, w=158))["S0"][0] + 33.5, 1)
+arch("m_wand_plus", "seite", m_wand_plus, dauer=1.6, szene=[("linie", (_WAND_PLUS, 10), (_WAND_PLUS, 104), 3.0, "dunkel")])
+
+
+def m_koffer(x):
+    w = 360 * x
+    a = SIN(w)
+    return hal(huefte=(55, 57.6), sym=False, s1=180 + 16 * a, w1=180 + 16 * a + 8 * max(0, -a), s2=180 - 16 * a, w2=180 - 16 * a + 8 * max(0, a),
+               f1=90 + 10 * a, f2=90 - 10 * a, o1=178, u1=178, o2=176 - 14 * a, u2=170 - 16 * a)
+
+
+arch("m_koffer", "seite", m_koffer, dauer=1.1, schluessel=13, zyklisch=True, punkte=H1)
+
+
+def m_bruecke_einbein(x):
+    t = L(-90, -112, x)
+    kw = dict(t=t, k=-6, sym=False, s1=t + 180, w1=t + 180, f1=t + 180 - 80, o=96, u=96, f2=90, punkt=("S0", (26, 96.5)))
+    return hal(**kw, s2=L(40, 72, x), w2=L(165, 172, x))
+
+
+arch("m_bruecke_einbein", "seite", m_bruecke_einbein, dauer=2.0)
+
+
+def _seitlage(**kw):
+    """Seitlage von vorn gesehen, Kopf links, oberes Bein = Bein 1."""
+    base = dict(huefte=(64, 90), t=-90, sym=False, o2=-90, u2=10, o1=160, u1=110, k=10)
+    base.update(kw)
+    return hal("vorn", **base)
+
+
+def m_muschel(x):
+    return _seitlage(s1=L(118, 70, x), w1=L(220, 190, x), s2=120, w2=220, os=0.75)
+
+
+arch("m_muschel", "vorn", m_muschel, dauer=1.8)
+
+
+def m_bein_seitlage(x):
+    return _seitlage(s1=L(92, 56, x), w1=L(92, 56, x), s2=92, w2=92)
+
+
+arch("m_bein_seitlage", "vorn", m_bein_seitlage, dauer=1.8)
+
+
+def m_hydrant(x):
+    return _vierfuessler(t=74, os=1.0, s2=L(180, 150, x), w2=270, f2=270) if False else _hydrant(x)
+
+
+def _hydrant(x):
+    p = list(_vierfuessler(t=74))
+    p = p + [1.0] * (18 - len(p))
+    p[IX["s2"]] = L(180, 196, x)
+    p[17] = L(1.0, 0.45, x)
+    return p
+
+
+arch("m_hydrant", "seite", _hydrant, dauer=1.8)
+
+
+def m_einbein_kreuzheben(x):
+    t = L(0, 82, x)
+    s = L(180, 262, x)
+    return hal(fuss=(2, 52), t=t, k=-6, sym=False, s2=L(178, 170, x), w2=L(182, 186, x), s1=s, w1=s, f1=s - 90, o=180, u=180)
+
+
+arch("m_einbein_kreuzheben", "seite", m_einbein_kreuzheben, dauer=2.4)
+
+
+def m_einbein_greifen(x):
+    return hal(fuss=(2, 50), t=L(0, 30, x), sym=False, s2=L(178, 150, x), w2=L(182, 204, x), s1=L(176, 120, x), w1=L(178, 128, x),
+               f1=L(90, 60, x), o=L(176, 100, x), u=L(176, 100, x))
+
+
+arch("m_einbein_greifen", "seite", m_einbein_greifen, dauer=2.4)
+
+
+def m_tandem(x):
+    w = SIN(360 * x)
+    return hal(huefte=(55 + 0.6 * w, 57.6), t=1.5 * w, sym=False, s1=174, w1=174, s2=186, w2=186, o=90, u=90, af=0.3)
+
+
+arch("m_tandem", "seite", m_tandem, dauer=2.6, schluessel=9, zyklisch=True)
+
+
+def m_stepdown(x):
+    return hal(punkt=("A2", (52, 80.4)), t=L(4, 22, x), sym=False, s2=L(178, 146, x), w2=L(182, 204, x), f2=90,
+               s1=L(170, 160, x), w1=L(176, 168, x), f1=100, o=L(170, 110, x), u=L(170, 100, x))
+
+
+arch("m_stepdown", "seite", m_stepdown, dauer=2.2, szene=[("kasten", (34, 82, 60, 104))])
+
+
+def m_split_iso(x):
+    hy = L(66, 72, x)
+    p = hal(huefte=(56, hy), t=0, f1=90, f2=130, bein=[(1, (72, BODEN), -1), (2, (36, BODEN - 4), -1)])
+    g = gelenke("seite", p)
+    return hal(huefte=(56, hy), t=0, f1=90, f2=130, bein=[(1, (72, BODEN), -1), (2, (36, BODEN - 4), -1)],
+               arm=[(1, (g["H"][0] + 6, g["H"][1] - 2), 1), (2, (g["H"][0] + 5, g["H"][1] - 2), 1)])
+
+
+arch("m_split_iso", "seite", m_split_iso, dauer=3.0)
+
+
+def m_waden_einbein(x):
+    return hal(huefte=(55, L(57.3, 53.6, x)), sym=False, f2=L(90, 132, x), s1=188, w1=290, f1=200, o=176, u=176)
+
+
+arch("m_waden_einbein", "seite", m_waden_einbein, dauer=1.2)
+
+
+def m_pallof_knie(x):
+    knie = (40.0, 101.5)
+    hx, hy = 48.0, 101.5 - math.sqrt(L_OS * L_OS - 64)
+    s2 = winkel_zu((hx, hy), knie)
+    return hal(huefte=(hx, hy), t=0, s2=s2, w2=270, f2=270, bein=[(1, (76, BODEN), -1)], o=L(160, 90, x), u=L(60, 90, x))
+
+
+arch("m_pallof_knie", "seite", m_pallof_knie, dauer=1.8, punkte=H2, anker=(60, 74), art="BAND")
+
+
+def m_unterarm_dreh(x):
+    p = list(_unterarm())
+    w = SIN(360 * x)
+    p[1] += 2.5 * abs(w)
+    p[IX["t"]] -= 2 * abs(w)
+    p += [1.0] * (18 - len(p))
+    p[17] = 1.0 - 0.25 * abs(w)
+    return p
+
+
+arch("m_unterarm_dreh", "seite", m_unterarm_dreh, dauer=2.4, schluessel=9, zyklisch=True)

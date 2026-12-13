@@ -575,3 +575,37 @@ div.zeile-uebung { cursor: default; }
 .favoriten-leiste .chip { flex: none; white-space: nowrap; }
 .kalender { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .kalender input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; border: 0; padding: 0; cursor: pointer; }
+
+/* ---------- Mobil: Aufwärmen, Dehnen, Stabi ---------- */
+.mobil-woche { display: flex; gap: 20px; margin: 4px 0 8px; }
+.mobil-woche > div { display: flex; flex-direction: column; align-items: center; }
+.mobil-balken { height: 6px; border-radius: 3px; background: var(--surface-container-low); overflow: hidden; }
+.mobil-balken > div { height: 100%; background: var(--primary); border-radius: 3px; transition: width .3s; }
+.mobil-routine { display: flex; align-items: center; gap: 4px; padding: 12px 8px 12px 14px; }
+.mobil-routine.hervor, .mobil-vorschlag { background: var(--secondary-container); color: var(--on-secondary-container); }
+.mobil-routine-text, .mobil-vorschlag-kopf { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.mobil-play { font-size: 22px; }
+.mobil-vorschlag { padding: 14px 8px 4px 16px; }
+.mobil-vorschlag .reihe-text { justify-content: flex-start; }
+.mobil-luecke { flex: 1; }
+.zwei-zeilen { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mobil-uebung { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--outline-variant, #ddd); }
+.mobil-uebung > div:last-child { flex: 1; min-width: 0; }
+.mobil-uebung p { margin: 4px 0 0; }
+.mobil-zeit { white-space: nowrap; }
+.mobil-lauf { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+.mobil-lauf > .mobil-balken { align-self: stretch; }
+.mobil-lauf h2 { margin: 0; font-size: 26px; }
+.mobil-lauf p { margin: 0; }
+.mobil-kopf { font-size: 18px; font-weight: 700; margin-top: 8px !important; }
+.mobil-gross { width: 100%; max-width: 300px; background: var(--surface-container-low); border-radius: 16px; padding: 6px; }
+.mobil-uhr { font-family: 'Nunito', -apple-system, sans-serif; font-size: 80px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.mobil-pausiert { color: var(--error, #b3261e); font-weight: 700; }
+.mobil-plusminus { justify-content: center; gap: 24px; }
+.mobil-steuer > :nth-child(2) { flex: 2; }
+.mobil-zuletzt { padding: 6px 0; }
+.mobil-form-zeile { display: flex; align-items: center; gap: 2px; }
+.mobil-form-zeile > span:first-child { flex: 1; min-width: 0; }
+.mobil-form-zeile .knopf.text { min-width: 34px; padding: 4px; }
+.mobil-wahl { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
+.mobil-wahl input { flex: none; margin-top: 4px; width: 20px; height: 20px; accent-color: var(--primary); }

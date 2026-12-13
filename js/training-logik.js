@@ -91,9 +91,26 @@ export const einstellungen = (e = {}) => ({
   planErinnerung: { aktiv: e.planErinnerung?.aktiv === true, minute: Math.round(zahlOder(e.planErinnerung?.minute, 420)) },
   // Stange für den Scheibenrechner (20, 15 oder 10 kg)
   stangeKg: [20, 15, 10].includes(Number(e.stangeKg)) ? Number(e.stangeKg) : 20,
+  // Aufwärmen, Dehnen & Stabi (Reiter „Mobil“)
+  mobilTab: e.mobilTab !== false, mobilVorschlag: e.mobilVorschlag !== false, mobilTon: e.mobilTon !== false,
+  stabiZiel: Math.round(zahlOder(e.stabiZiel, 2)),
+  // „Was hab ich da?“: leer = nur Übungen ohne Gerät (Wand geht immer)
+  mobilGeraete: liste(e.mobilGeraete).filter((g) => ['WAND', 'BAND', 'KB', 'BANK'].includes(g)),
 });
 
-export const neuerStand = () => ({ uebungen: [], workouts: [], einstellungen: einstellungen(), laufend: null, plan: null, version: 1 });
+// Aufwärmen, Dehnen, Stabi (gleiches Format wie Android; Katalog und Rechnung in mobil-logik.js)
+const MOBIL_ART = ['AUFWAERMEN', 'DEHNEN', 'STABI'];
+export const mobilEinheit = (m = {}) => ({
+  id: textOder(m.id), name: textOder(m.name), art: MOBIL_ART.includes(m.art) ? m.art : 'STABI',
+  start: zahlOder(m.start, 0), dauerSek: Math.round(zahlOder(m.dauerSek, 0)), uebungen: liste(m.uebungen).filter((x) => typeof x === 'string'),
+});
+export const mobilRoutine = (r = {}) => ({
+  id: textOder(r.id), name: textOder(r.name), art: MOBIL_ART.includes(r.art) ? r.art : 'STABI',
+  eintraege: liste(r.eintraege).filter((e) => e && typeof e.uebungId === 'string').map((e) => (typeof e.sek === 'number' && Number.isFinite(e.sek) ? { uebungId: e.uebungId, sek: Math.round(e.sek) } : { uebungId: e.uebungId })),
+  runden: Math.round(zahlOder(r.runden, 1)), rundenPauseSek: Math.round(zahlOder(r.rundenPauseSek, 30)),
+});
+
+export const neuerStand = () => ({ uebungen: [], workouts: [], einstellungen: einstellungen(), laufend: null, plan: null, mobil: [], routinen: [], version: 1 });
 
 /** Stand aus JSON (auch der Android-Sicherung krafttraining.json, dort fehlen Standardwerte). */
 export function standLesen(o) {
@@ -105,6 +122,9 @@ export function standLesen(o) {
     laufend: o.laufend ? workout(o.laufend) : null,
     // Trainingsplan („Bau mir einen Trainingsplan“); genau geprüft wird er in plan-logik.js (planLesen)
     plan: o.plan && typeof o.plan === 'object' && Array.isArray(o.plan.tage) ? o.plan : null,
+    // Aufwärmen, Dehnen, Stabi: erledigte Einheiten und eigene Abläufe (Format wie Android, geprüft in mobil-logik.js)
+    mobil: liste(o.mobil).filter((m) => m && typeof m === 'object' && m.id).map(mobilEinheit).sort((a, b) => a.start - b.start),
+    routinen: liste(o.routinen).filter((r) => r && typeof r === 'object' && r.id).map(mobilRoutine),
     version: 1,
   };
 }
