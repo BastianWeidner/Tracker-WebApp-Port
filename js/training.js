@@ -10,7 +10,8 @@ import { FigurBild } from './figuren.js';
 import * as P from './plan-logik.js';
 import * as Bild from './trainingsbild.js';
 import { schriftenLaden, teilen as bildTeilen, speichern as bildSpeichern } from './teilbild.js';
-import { html, Page, Abschnitt, Hinweis, Klein, Leer, Knopf, Eingabe, ZahlFeld, Auswahl, Schalter, Zaehler, Chip, Chips, Dialog } from './teile.js';
+import { MobilTab, MobilDetail, MobilLauf, MobilForm, MobilEinstellungen, AufwaermenVorschlag, DehnenVorschlag, mobilAktionen } from './mobil.js';
+import { html, Page, Abschnitt, Hinweis, Klein, Leer, Knopf, Eingabe, ZahlFeld, Auswahl, Schalter, Zaehler, Chip, Chips, Dialog, useWachBleiben } from './teile.js';
 
 const TAG = 86_400_000;
 const neueId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/-/g, '').slice(0, 16);
@@ -20,8 +21,11 @@ const TABS = [
   { id: 'training', titel: 'Training', symbol: '🏋️' },
   { id: 'verlauf', titel: 'Verlauf', symbol: '📈' },
   { id: 'muskeln', titel: 'Muskeln', symbol: '💪' },
+  { id: 'mobil', titel: 'Mobil', symbol: '🧘' },
   { id: 'daten', titel: 'Daten', symbol: '⇅' },
 ];
+/** „Mobil“ nur, wenn in den Einstellungen eingeschaltet. */
+const sichtbareTabs = (e) => TABS.filter((t) => t.id !== 'mobil' || e.mobilTab);
 
 function uhr(sek) {
   const s = Math.max(0, Math.floor(sek));
@@ -57,7 +61,7 @@ function piep() {
 export function TrainingApp({ zurUebersicht, profilOeffnen }) {
   const [stand, setStand] = useState(null);
   const [foodKg, setFoodKg] = useState(0);
-  const [ui, setUi] = useState({ tab: 'training', stapel: [], jetzt: Date.now(), entwurf: null, uebungEntwurf: null, pauseBis: 0, import: null, laedt: false, sicherung: null, zeitraum: 7, meldung: null });
+  const [ui, setUi] = useState({ tab: 'training', stapel: [], jetzt: Date.now(), entwurf: null, uebungEntwurf: null, pauseBis: 0, import: null, laedt: false, sicherung: null, zeitraum: 7, meldung: null, mobilLauf: null, mobilAbbruch: null, mischen: {}, mobilNein: {} });
   const standRef = useRef(null);
   const uiRef = useRef(ui);
   uiRef.current = ui;
@@ -75,11 +79,16 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
   }, []);
 
   // Uhr: sekündlich während eines Trainings (Dauer, Pause), sonst halbminütlich (Erholung).
+  // Haltetimer (Mobil): viertelsekündlich, damit der Wechsel pünktlich kommt.
   const laeuft = !!stand?.laufend;
+  const takt = ui.mobilLauf ? 250 : laeuft ? 1000 : 30_000;
   useEffect(() => {
-    const t = setInterval(() => setUi((u) => ({ ...u, jetzt: Date.now() })), laeuft ? 1000 : 30_000);
+    const t = setInterval(() => setUi((u) => ({ ...u, jetzt: Date.now() })), takt);
     return () => clearInterval(t);
-  }, [laeuft]);
+  }, [takt]);
+  const vmRef = useRef(null);
+  useEffect(() => { vmRef.current?.mobilTick(); }, [ui.jetzt]);
+  useEffect(() => { if (ui.mobilAbbruch) vmRef.current?.mobilAbbruch(ui.mobilAbbruch); }, [ui.mobilAbbruch]);
 
   // Ton, wenn die Pause abgelaufen ist.
   const pauseRef = useRef(0);
@@ -178,6 +187,8 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
       const neu = l ? { ...l, erledigt: !editorLaufend(), typ: 'NORMAL', rpe: null } : T.satz({ erledigt: !editorLaufend() });
       return { ...bl, saetze: [...bl.saetze, neu] };
     }),
+    /** „L/R“: Wiederholungen je Seite getrennt (an) oder wieder gemeinsam (aus, es zählt die bessere Seite). */
+    seitenGetrennt: (b, an) => vm.block(b, (bl) => ({ ...bl, saetze: bl.saetze.map((x) => (an ? { ...x, wdhR: x.wdhR ?? x.wdh } : { ...x, wdh: Rechnung.wdhBeste(x), wdhR: null })) })),
     satzLoeschen(b, i) {
       const vorher = aktuell();
       if (!vorher) return;
@@ -211,6 +222,7 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
       const lauf = editorLaufend();
       let vorschlag = Rechnung.letzteSaetze(id, standRef.current.workouts, w.start).filter(Rechnung.zaehlt).map((x) => ({ ...x, erledigt: !lauf, rpe: null }));
       if (!vorschlag.length) vorschlag = [T.satz({ erledigt: !lauf })];
+      vorschlag = T.seitenVorbelegen(uebungen[id], vorschlag, standRef.current.workouts, w.start);
       vm.bearbeite((x) => ({ ...x, bloecke: [...x.bloecke, { uebungId: id, saetze: vorschlag, notiz: '' }] }));
       if (uiRef.current.stapel[uiRef.current.stapel.length - 1]?.typ === 'uebungWaehlen') history.back();
     },
@@ -356,7 +368,8 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
     },
     trainingAusPlan(tag) {
       if (!standRef.current.laufend) {
-        const w = T.workout(P.workoutAusPlan(tag, uebungen, standRef.current.workouts, neueId(), Date.now()));
+        const roh = T.workout(P.workoutAusPlan(tag, uebungen, standRef.current.workouts, neueId(), Date.now()));
+        const w = { ...roh, bloecke: roh.bloecke.map((b) => ({ ...b, saetze: T.seitenVorbelegen(uebungen[b.uebungId], b.saetze, standRef.current.workouts) })) };
         aendern((x) => ({ ...x, laufend: w }));
         dauerhaftBitten();
       }
@@ -364,13 +377,15 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
       upd(() => ({ tab: 'training', stapel: [{ typ: 'editor', laufend: true }] }));
     },
   };
+  Object.assign(vm, mobilAktionen({ standRef, uiRef, aendern, upd, vm }));
+  vmRef.current = vm;
 
   return html`
     <div class="app">
       <div class="bildschirm">${bildschirm(vm, ansicht)}</div>
       ${!ansicht && html`
         <nav class="tabs">
-          ${TABS.map((t) => html`<button class=${'tab' + (ui.tab === t.id ? ' an' : '')} onClick=${() => vm.tab(t.id)}>
+          ${sichtbareTabs(s.einstellungen).map((t) => html`<button class=${'tab' + (ui.tab === t.id ? ' an' : '')} onClick=${() => vm.tab(t.id)}>
             <span class="tab-symbol">${t.symbol}</span><span>${t.titel}</span></button>`)}
         </nav>`}
       ${ui.sicherung && html`<${Dialog} text=${`Sicherung übernehmen (${inhaltText(ui.sicherung)})? Der jetzige Stand wird dabei ersetzt.`}
@@ -396,6 +411,9 @@ function zurueckUi(u) {
     entwurf: a.typ === 'editor' && !a.laufend ? null : u.entwurf,
     uebungEntwurf: a.typ === 'uebungForm' ? null : u.uebungEntwurf,
     import: a.typ === 'importVorschau' && !stapel.some((x) => x.typ === 'importZuordnung') ? null : u.import,
+    // Zurück-Geste im Haltetimer: Geschafftes wird gespeichert (siehe mobilAbbruch)
+    mobilLauf: a.typ === 'mobilLauf' ? null : u.mobilLauf,
+    mobilAbbruch: a.typ === 'mobilLauf' && u.mobilLauf ? u.mobilLauf : u.mobilAbbruch,
   };
 }
 
@@ -405,6 +423,7 @@ function bildschirm(vm, a) {
       case 'verlauf': return html`<${VerlaufTab} vm=${vm} />`;
       case 'muskeln': return html`<${MuskelnTab} vm=${vm} />`;
       case 'daten': return html`<${DatenTab} vm=${vm} />`;
+      case 'mobil': return vm.s.einstellungen.mobilTab ? html`<${MobilTab} vm=${vm} />` : html`<${TrainingTab} vm=${vm} />`;
       default: return html`<${TrainingTab} vm=${vm} />`;
     }
   }
@@ -419,6 +438,9 @@ function bildschirm(vm, a) {
     case 'anleitung': return html`<${AnleitungScreen} vm=${vm} />`;
     case 'planFragen': return html`<${PlanFragen} vm=${vm} />`;
     case 'cardio': return html`<${CardioEintrag} vm=${vm} />`;
+    case 'mobilDetail': return html`<${MobilDetail} key=${a.routine.id + a.routine.eintraege.map((e) => e.uebungId).join()} vm=${vm} routine=${a.routine} />`;
+    case 'mobilLauf': return html`<${MobilLauf} vm=${vm} />`;
+    case 'mobilForm': return html`<${MobilForm} vm=${vm} vorlage=${a.vorlage} />`;
     case 'plan': return vm.plan ? html`<${PlanAnsicht} vm=${vm} />` : html`<${PlanFragen} vm=${vm} />`;
     default: return null;
   }
@@ -574,17 +596,6 @@ function CardioEintrag({ vm }) {
 
 // ---------- Training bearbeiten ----------
 
-function useWachBleiben(an) {
-  useEffect(() => {
-    if (!an || !navigator.wakeLock) return undefined;
-    let sperre = null, aus = false;
-    const holen = () => { if (document.visibilityState === 'visible') navigator.wakeLock.request('screen').then((x) => { if (aus) x.release(); else sperre = x; }).catch(() => {}); };
-    holen();
-    document.addEventListener('visibilitychange', holen);
-    return () => { aus = true; document.removeEventListener('visibilitychange', holen); sperre?.release().catch(() => {}); };
-  }, [an]);
-}
-
 function EditorScreen({ vm, laufend }) {
   const w = laufend ? vm.s.laufend : vm.ui.entwurf;
   const [verwerfen, setVerwerfen] = useState(false);
@@ -607,6 +618,7 @@ function EditorScreen({ vm, laufend }) {
               <button class="knopf text" onClick=${() => vm.pauseAendern(0)}>Weiter</button>`}
           </div>`
         : html`<${Klein}>${Format.datum(w.start)}, ${Format.uhrzeit(w.start)}<//>`}
+      ${laufend && html`<${AufwaermenVorschlag} w=${w} vm=${vm} />`}
       <${Eingabe} label="Name" wert=${w.name} onInput=${vm.trainingName} />
       ${w.bloecke.map((b, i) => html`<${BlockKarte} key=${i + b.uebungId} i=${i} b=${b} w=${w} laufend=${laufend} vm=${vm} />`)}
       <${Knopf} art="umriss" onClick=${() => vm.oeffnen({ typ: 'uebungWaehlen' })}>+ Übung<//>
@@ -628,6 +640,9 @@ function BlockKarte({ i, b, w, laufend, vm }) {
     vm.block(i, (bl) => ({ ...bl, saetze: bl.saetze.map((x) => (x.gewicht ? { ...x, gewicht: an ? -Math.abs(x.gewicht) : Math.abs(x.gewicht) } : x)) }));
   };
   const [scheiben, setScheiben] = useState(false);
+  // Einseitig: Wiederholungen links und rechts getrennt
+  const lr = b.saetze.some((x) => x.wdhR != null);
+  const lrChip = (u.art === 'GEWICHT' || u.art === 'KOERPER') && html`<${Chip} an=${lr} onClick=${() => vm.seitenGetrennt(i, !lr)}>L/R<//>`;
   let nr = 0;
   return html`
     <div class="karte block">
@@ -648,13 +663,14 @@ function BlockKarte({ i, b, w, laufend, vm }) {
         return html`<${SatzZeile} key=${j} nr=${nr} s=${x} art=${u.art} hilfe=${hilfe} laufend=${laufend} koerper=${vm.koerper}
           onChange=${(neu) => vm.satzAendern(i, j, neu)} onHaken=${() => vm.satzAbhaken(i, j)} onLoeschen=${() => vm.satzLoeschen(i, j)} />`;
       })}
-      ${Scheiben.langhantel(u)
-        ? html`<div class="reihe-zwischen">
-            <button class="knopf text" onClick=${() => vm.satzHinzu(i)}>+ Satz</button>
-            <button class="knopf text" onClick=${() => setScheiben(!scheiben)}>${scheiben ? 'Scheiben ausblenden' : '🏋 Scheiben'}</button>
-          </div>
-          ${scheiben && html`<${ScheibenAnzeige} b=${b} vm=${vm} />`}`
-        : html`<button class="knopf text" onClick=${() => vm.satzHinzu(i)}>+ Satz</button>`}
+      <div class="reihe-zwischen">
+        <button class="knopf text" onClick=${() => vm.satzHinzu(i)}>+ Satz</button>
+        <span class="block-rechts">
+          ${lrChip}
+          ${Scheiben.langhantel(u) && html`<button class="knopf text" onClick=${() => setScheiben(!scheiben)}>${scheiben ? 'Scheiben ausblenden' : '🏋 Scheiben'}</button>`}
+        </span>
+      </div>
+      ${scheiben && html`<${ScheibenAnzeige} b=${b} vm=${vm} />`}
     </div>`;
 }
 
@@ -677,9 +693,13 @@ function RueckgaengigLeiste({ r, vm }) {
 
 function SatzZeile({ nr, s, art, hilfe, laufend, koerper, onChange, onHaken, onLoeschen }) {
   const naechster = SATZTYPEN[(SATZTYPEN.indexOf(s.typ) + 1) % SATZTYPEN.length];
+  // Einseitig: schmale Felder L und R statt Wdh.
+  const wdhFelder = s.wdhR != null
+    ? [['L', s.wdh, (v) => ({ wdh: Math.round(v) }), true], ['R', s.wdhR, (v) => ({ wdhR: Math.round(v) }), true]]
+    : [['Wdh.', s.wdh, (v) => ({ wdh: Math.round(v) }), true]];
   const felder = {
-    GEWICHT: [['kg', s.gewicht, (v) => ({ gewicht: v })], ['Wdh.', s.wdh, (v) => ({ wdh: Math.round(v) }), true]],
-    KOERPER: [hilfe ? ['− kg Hilfe', -s.gewicht, (v) => ({ gewicht: -Math.abs(v) })] : ['+ kg', s.gewicht, (v) => ({ gewicht: Math.abs(v) })], ['Wdh.', s.wdh, (v) => ({ wdh: Math.round(v) }), true]],
+    GEWICHT: [['kg', s.gewicht, (v) => ({ gewicht: v })], ...wdhFelder],
+    KOERPER: [hilfe ? ['− kg Hilfe', -s.gewicht, (v) => ({ gewicht: -Math.abs(v) })] : ['+ kg', s.gewicht, (v) => ({ gewicht: Math.abs(v) })], ...wdhFelder],
     ZEIT: [['kg', s.gewicht, (v) => ({ gewicht: v })], ['Sek.', s.sekunden, (v) => ({ sekunden: Math.round(v) }), true]],
     CARDIO: [['km', s.meter / 1000, (v) => ({ meter: v * 1000 })], ['Min.', s.sekunden / 60, (v) => ({ sekunden: Math.round(v * 60) })]],
   }[art];
@@ -688,7 +708,7 @@ function SatzZeile({ nr, s, art, hilfe, laufend, koerper, onChange, onHaken, onL
       <button class="satz-typ" onClick=${() => onChange({ ...s, typ: naechster })} title=${SatzTyp[s.typ].titel} aria-label=${`Satzart ${SatzTyp[s.typ].titel}, antippen zum Wechseln`}>
         ${s.typ === 'NORMAL' ? nr : SatzTyp[s.typ].kurz}
       </button>
-      ${felder.map(([label, wert, f, ganz, negativ]) => html`<${ZahlKlein} key=${label} label=${label} wert=${wert} ganz=${ganz} negativ=${negativ} onWert=${(v) => onChange({ ...s, ...f(v) })} />`)}
+      ${felder.map(([label, wert, f, ganz, negativ]) => html`<${ZahlKlein} key=${label} label=${label} wert=${wert} ganz=${ganz} negativ=${negativ} eng=${label === 'L' || label === 'R'} onWert=${(v) => onChange({ ...s, ...f(v) })} />`)}
       ${art === 'CARDIO' && html`<button class="satz-typ intensitaet" onClick=${() => onChange({ ...s, intensitaet: naechsteStufe(s.intensitaet) })}
         title=${s.intensitaet ? Intensitaet[s.intensitaet].titel : 'automatisch'} aria-label=${`Intensität ${s.intensitaet ? Intensitaet[s.intensitaet].titel : 'automatisch'}, antippen zum Wechseln`}>
         ${s.intensitaet ? Intensitaet[s.intensitaet].symbol : 'auto'}
@@ -700,13 +720,13 @@ function SatzZeile({ nr, s, art, hilfe, laufend, koerper, onChange, onHaken, onL
 }
 
 /** Kompaktes Zahlenfeld für Satzzeilen; leer zählt als 0, der Text bleibt beim Tippen stehen. */
-function ZahlKlein({ label, wert, onWert, ganz, negativ }) {
+function ZahlKlein({ label, wert, onWert, ganz, negativ, eng }) {
   const zeigen = (d) => (d ? Format.zahl(d, ganz ? 0 : 2).replace(/\./g, '') : '');
   const [text, setText] = useState(zeigen(wert));
   const zuletzt = useRef(wert);
   useEffect(() => { if (Math.abs(wert - zuletzt.current) > 1e-9) { setText(zeigen(wert)); zuletzt.current = wert; } }, [wert]);
   return html`
-    <label class="zahl-klein">
+    <label class=${'zahl-klein' + (eng ? ' eng' : '')}>
       <span>${label}</span>
       <input type="text" inputmode=${ganz ? 'numeric' : 'decimal'} value=${text} placeholder="0" onInput=${(e) => {
         let t = e.target.value.replace(ganz ? /[^\d-]/g : /[^\d,.-]/g, '');
@@ -803,13 +823,14 @@ function WorkoutDetail({ vm, id }) {
       <p>${Format.datum(w.start)}, ${Format.uhrzeit(w.start)}</p>
       <${Klein}>${[w.dauerSek > 0 && `Dauer ${Format.dauer(w.dauerSek)}`, anzahl(z.saetze, 'Satz', 'Sätze'), `${z.wdh} Wdh.`, z.volumen > 0 && `Volumen ${Format.kg(z.volumen)}`, kcal > 0 && `≈ ${kcal} kcal`].filter(Boolean).join(' · ')}<//>
       ${w.quelle && html`<${Klein} leise>${w.quelle}<//>`}
+      <${DehnenVorschlag} w=${w} vm=${vm} />
       ${w.bloecke.map((b, i) => {
         const u = vm.uebungen[b.uebungId] || T.uebung({ id: b.uebungId, name: 'Unbekannte Übung' });
         let nr = 0;
         return html`<${Abschnitt} key=${i} titel=${u.name}>
           ${b.saetze.map((x) => {
             if (x.typ !== 'AUFWAERMEN') nr++;
-            const e = (u.art === 'GEWICHT' || u.art === 'KOERPER') && x.typ !== 'AUFWAERMEN' ? Rechnung.e1rm(Rechnung.last(x, u.art, vm.koerper), x.wdh) : 0;
+            const e = (u.art === 'GEWICHT' || u.art === 'KOERPER') && x.typ !== 'AUFWAERMEN' ? Rechnung.e1rm(Rechnung.last(x, u.art, vm.koerper), Rechnung.wdhBeste(x)) : 0;
             return html`<div class="satz-text"><strong>${x.typ === 'NORMAL' ? nr : SatzTyp[x.typ].kurz}</strong><span>${Format.satz(x, u.art)}</span>${e > 0 && html`<span class="klein leise">1RM ≈ ${Format.zahl(e, 0)}</span>`}</div>`;
           })}
           ${b.notiz && html`<${Klein}>${b.notiz}<//>`}
@@ -931,6 +952,18 @@ function UebungDetail({ vm, id }) {
         <div class="chips scroll">${ms.map((m) => html`<${Chip} an=${metrik === m} onClick=${() => setMetrik(m)}>${METRIKEN[m].titel}<//>`)}</div>
         <div class="chips">${[[90, '3 Monate'], [365, '1 Jahr'], [0, 'Alles']].map(([t, n]) => html`<${Chip} an=${tage === t} onClick=${() => setTage(t)}>${n}<//>`)}</div>
         ${punkte.length ? html`<${Diagramm} key=${metrik + tage} punkte=${punkte} text=${(w) => metrikText(metrik, w)} />` : html`<${Leer}>Keine Werte in diesem Zeitraum.<//>`}
+        ${(() => {
+          const sei = Rechnung.seiten(id, vm.s.workouts);
+          if (!sei) return null;
+          const schwach = sei.links < sei.rechts ? 'links' : 'rechts';
+          const d = Math.abs(sei.links - sei.rechts);
+          return html`<${Abschnitt} titel="Links / rechts">
+            <p>Letztes Mal (${Format.datumKurz(sei.start)}): links ${sei.links}, rechts ${sei.rechts} Wdh.</p>
+            <${Klein}>${sei.links === sei.rechts ? 'Beide Seiten gleich stark 👍'
+              : sei.abstandProzent >= 10 ? `${schwach} ${d} Wdh. weniger (${sei.abstandProzent} %). Tipp: mit der schwächeren Seite anfangen und die stärkere nur so oft wie die schwächere.`
+                : `${schwach} ${d} Wdh. weniger, kaum Unterschied.`}<//>
+          <//>`;
+        })()}
         <${Abschnitt} titel="Bestwerte">
           ${(u.art === 'GEWICHT' || u.art === 'KOERPER') && html`
             ${zeile('1RM geschätzt', r.e1rm, 'E1RM')}
@@ -1222,6 +1255,7 @@ function DatenTab({ vm }) {
           minus=${() => E((x) => ({ cardioZielMin: Math.max(30, x.cardioZielMin - 30) }))} plus=${() => E((x) => ({ cardioZielMin: Math.min(600, x.cardioZielMin + 30) }))} minusAn=${e.cardioZielMin > 30} plusAn=${e.cardioZielMin < 600} />
         <${Klein}>WHO: 150–300 min moderat je Woche (intensive Minuten zählen doppelt, lockere halb), dazu Kraft an 2 Tagen.<//>
       <//>
+      <${MobilEinstellungen} vm=${vm} />
       <${Abschnitt} titel="Sicherung">
         <p>${anzahl(s.workouts.length, 'Training', 'Trainings')}, ${anzahl(s.uebungen.length, 'eigene Übung', 'eigene Übungen')}. Alles bleibt auf dem Gerät.</p>
         <${Klein}>Eine Datei für Training und Food & Boost. ${letzte ? `Letzte Sicherung: ${new Date(letzte).toLocaleDateString('de-DE')}.` : 'Noch keine Sicherung gemacht.'} Safari löscht Daten von Web-Apps, die einige Wochen nicht geöffnet wurden. Darum ab und zu sichern.<//>

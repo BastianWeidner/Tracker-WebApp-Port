@@ -132,3 +132,15 @@ export function Dialog({ text, ja, nein, jaText = 'OK', neinText = 'Abbrechen', 
       </div>
     </div>`;
 }
+
+/** Bildschirm bleibt an, solange [an] (Training, Haltetimer). */
+export function useWachBleiben(an) {
+  useEffect(() => {
+    if (!an || !navigator.wakeLock) return undefined;
+    let sperre = null, aus = false;
+    const holen = () => { if (document.visibilityState === 'visible') navigator.wakeLock.request('screen').then((x) => { if (aus) x.release(); else sperre = x; }).catch(() => {}); };
+    holen();
+    document.addEventListener('visibilitychange', holen);
+    return () => { aus = true; document.removeEventListener('visibilitychange', holen); sperre?.release().catch(() => {}); };
+  }, [an]);
+}
