@@ -357,7 +357,19 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
     },
     planMischen() {
       const p = P.planLesen(standRef.current.plan);
-      if (p) aendern((x) => ({ ...x, plan: P.bauen({ ...p.wunsch, variante: p.wunsch.variante + 1 }) }));
+      if (p) aendern((x) => ({ ...x, plan: { ...P.bauen({ ...p.wunsch, variante: p.wunsch.variante + 1 }), entlastungAb: p.entlastungAb, entlastungNichtJetzt: p.entlastungNichtJetzt } }));
+    },
+    entlastungStarten() {
+      const p = P.planLesen(standRef.current.plan);
+      if (p) aendern((x) => ({ ...x, plan: { ...p, entlastungAb: P.tagBeginn(Date.now()) } }));
+    },
+    entlastungNichtJetzt() {
+      const p = P.planLesen(standRef.current.plan);
+      if (p) aendern((x) => ({ ...x, plan: { ...p, entlastungNichtJetzt: Date.now() } }));
+    },
+    entlastungBeenden() {
+      const p = P.planLesen(standRef.current.plan);
+      if (p) aendern((x) => ({ ...x, plan: { ...p, entlastungAb: Date.now() - P.Entlastung.TAGE * TAG } }));
     },
     planTauschen(tag, i) {
       const p = P.planLesen(standRef.current.plan);
@@ -369,7 +381,8 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
     },
     trainingAusPlan(tag) {
       if (!standRef.current.laufend) {
-        const roh = T.workout(P.workoutAusPlan(tag, uebungen, standRef.current.workouts, neueId(), Date.now()));
+        const jetzt = Date.now();
+        const roh = T.workout(P.workoutAusPlan(tag, uebungen, standRef.current.workouts, neueId(), jetzt, P.Entlastung.aktiv(P.planLesen(standRef.current.plan), jetzt)));
         const w = { ...roh, bloecke: roh.bloecke.map((b) => ({ ...b, saetze: T.seitenVorbelegen(uebungen[b.uebungId], b.saetze, standRef.current.workouts) })) };
         aendern((x) => ({ ...x, laufend: w }));
         dauerhaftBitten();
@@ -1373,11 +1386,26 @@ function PlanKarte({ vm }) {
     const schon = s.workouts.some((w) => w.start >= heute);
     const z = n && n.tagMs === heute ? P.zusammenfassung(s, plan, koerper, ui.jetzt) : null;
     const steig = n ? P.steigerungen(n.tag.uebungen.map((p) => p.uebungId), s, koerper, ui.jetzt) : [];
-    return { n, schon, z, steig, danach: P.naechster(plan, P.tagBeginn(ui.jetzt, 1)) };
+    const befund = P.Entlastung.pruefen(plan, s.workouts, vm.uebungen, koerper, ui.jetzt);
+    return { n, schon, z, steig, befund, danach: P.naechster(plan, P.tagBeginn(ui.jetzt, 1)) };
   }, [plan, s.workouts, tagNr, koerper]);
+  const [warum, setWarum] = useState(false);
   const [offen, setOffen] = useState(false);
   if (!plan) return html`<${Knopf} art="umriss" onClick=${() => vm.oeffnen({ typ: 'planFragen' })}>📋 Bau mir einen Trainingsplan<//>`;
-  const { n, schon, z, steig, danach } = daten;
+  const { n, schon, z, steig, danach, befund } = daten;
+  const entlastet = P.Entlastung.aktiv(plan, ui.jetzt);
+  const entlastung = entlastet ? html`<div class="tplan-entlastung">
+      <strong>😮‍💨 Entlastungswoche bis ${P.WOCHENTAGE_LANG[P.wochentag(P.Entlastung.letzterTag(plan)) - 1]}</strong>
+      <p class="klein">Etwa halbe Sätze, rund 10 % weniger Gewicht, 2 Wdh. mehr Reserve. Die Trainings aus dem Plan sind schon angepasst.</p>
+      <button class="knopf text" onClick=${() => vm.entlastungBeenden()}>Vorzeitig beenden</button></div>`
+    : befund ? html`<div class="tplan-entlastung">
+      <strong>😮‍💨 Zeit für eine leichtere Woche?</strong>
+      <p class="klein">${befund.text}</p>
+      ${warum ? P.Entlastung.WARUM.map((t) => html`<p class="klein" key=${t}>${t}</p>`) : html`<button class="knopf text" onClick=${() => setWarum(true)}>Warum?</button>`}
+      <div class="reihe">
+        <${Knopf} art="umriss" klasse="flach" onClick=${() => vm.entlastungStarten()}>Ab heute leichter<//>
+        <button class="knopf text" onClick=${() => vm.entlastungNichtJetzt()}>Nicht jetzt</button>
+      </div></div>` : null;
   if (!n) return html`<button class="karte tplan-karte" onClick=${() => vm.oeffnen({ typ: 'plan' })}><strong>📋 ${plan.name}</strong><span class="klein">Keine Trainingstage im Plan.</span></button>`;
   const istHeute = n.tagMs === heute;
   const wt = (ms) => P.wochentag(ms) - 1;
@@ -1396,6 +1424,7 @@ function PlanKarte({ vm }) {
       ${(offen ? lob : lob.slice(0, 2)).map((l) => html`<p class="klein">${l}</p>`)}
       ${z && offen && html`<ul class="klein tplan-liste">${z.zeilen.map((x) => html`<li>${x}</li>`)}</ul><p class="klein leise">${z.spruch}</p>`}
       ${z && html`<button class="knopf text" onClick=${() => setOffen(!offen)}>${offen ? 'Weniger' : 'Mehr zur Steigerung und Übungen'}</button>`}
+      ${entlastung}
       ${!s.laufend && !(istHeute && schon) && html`<${Knopf} onClick=${() => vm.trainingAusPlan(n.tag)}>${istHeute ? '▶ Heutiges Training starten' : `▶ ${n.tag.name} jetzt starten`}<//>`}
     </div>`;
 }

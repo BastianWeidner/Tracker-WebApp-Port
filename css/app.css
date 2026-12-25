@@ -521,6 +521,8 @@ div.zeile-uebung { cursor: default; }
 .tplan-warum[open] summary { margin-bottom: 6px; }
 .tplan-warum p { margin: 4px 0; }
 .tplan-wenig { color: var(--error); }
+.tplan-entlastung { border-top: 1px solid var(--outline-variant, rgba(0,0,0,.12)); margin-top: 8px; padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.tplan-entlastung p { margin: 0; }
 
 /* Ausdauer-Karte: Ring über conic-gradient, --anteil in Prozent */
 .cardio-karte { display: flex; flex-direction: column; gap: 8px; }
