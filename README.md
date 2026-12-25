@@ -14,7 +14,7 @@ iPhone laufen.
 
 **Alles bleibt auf dem Gerät.** Kein Konto, kein Server, keine Werbung. Die Daten liegen im Browser-Speicher des
 Handys (IndexedDB). Nach dem ersten Öffnen läuft die App komplett offline, auch der Barcode-Scan, die
-Barcode-Datenbank mit 314.874 Produkten (Deutschland plus vegane Produkte aus Europa) und die Texterkennung für Nährwerttabellen.
+Barcode-Datenbank mit 321.921 Produkten (Stand 2026-12-25) (Deutschland plus vegane Produkte aus Europa) und die Texterkennung für Nährwerttabellen.
 
 ## Für Freunde: installieren (iPhone)
 
