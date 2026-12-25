@@ -51,7 +51,7 @@ ok('Android-Sicherung lesbar', () => {
   const s = L.standLesen(JSON.parse(JSON.stringify(L.neuerStand()))); assert(s.produkte.length > 20);
 });
 ok('Boost-Plan', () => {
-  let s = L.neuerStand(); const p = { ...L.Vorlagen.find(v => v.produkt.id === 'v_kreatin').produkt, plan: ['NACH_TRAINING', 'MORGENS'] };
+  let s = L.neuerStand(); const p = { ...L.Sortiment.find(v => v.name === 'Kreatin Monohydrat').produkt, id: 'kreatin', plan: ['NACH_TRAINING', 'MORGENS'] };
   s = L.S.speichern(s, p); const t = Date.now();
   s = L.S.eintragen(s, L.eintragAus(p, 'x', t, 5));
   const pl = L.Boost.plan(s, t - 1000, t + 1000); assert.equal(pl.length, 2); assert.equal(pl[0].zeitpunkt, 'MORGENS'); assert(pl[0].erledigt);
@@ -94,12 +94,37 @@ ok('Plan-Vorlagen', () => {
   const V = L.PlanVorlagen;
   const kreatin = V.find((v) => v.keys.join() === 'w_kreatin').produkt;
   assert(Math.abs(L.eintragAus(kreatin, 'k', 0, L.einnahme(kreatin)).naehrwerte.mikros.w_kreatin - 5) < 1e-9);
-  const carnitin = V.find((v) => v.keys.join() === 'w_carnitin').produkt;
+  const carnitin = V.find((v) => v.keys.join() === 'w_carnitin' && v.gruppe === 'PULVER').produkt;
   assert(Math.abs(L.eintragAus(carnitin, 'c', 0, L.einnahme(carnitin)).naehrwerte.mikros.w_carnitin - 1500) < 1e-9);
   assert.equal(V.find((v) => v.keys.join() === 'w_daa').produkt.kurWochen, 6);
   const koffein = V.find((v) => v.name.startsWith('Koffein')).produkt;
   assert(Math.abs(L.eintragAus(koffein, 't', 0, koffein.portion).koffeinMg - 200) < 1e-9);
   assert(V.every((v) => v.produkt.id === '' && L.istBoost(v.produkt.kategorie)));
+});
+ok('Standardsortiment (wie BoostTest.sortiment)', () => {
+  const V = L.PlanVorlagen;
+  assert.equal(new Set(V.map((v) => v.name)).size, V.length);
+  assert(L.Sortiment.length >= 50);
+  for (const v of V) {
+    for (const k of Object.keys(v.produkt.naehrwerte.mikros)) assert(L.Mikros.mikro(k), `${k} in ${v.name}`);
+    assert(v.produkt.pruefen && v.produkt.portion > 0 && L.SORTIMENT_GRUPPEN[v.gruppe], v.name);
+  }
+  const zma = L.Sortiment.find((v) => v.name.startsWith('ZMA')).produkt;
+  const e = L.eintragAus(zma, 'z', 0, zma.portion);
+  assert(Math.abs(e.naehrwerte.mikros.zink - 10) < 1e-9 && Math.abs(e.naehrwerte.mikros.magnesium - 150) < 1e-9);
+  const whey = L.Sortiment.find((v) => v.name === 'Whey Protein').produkt;
+  assert(Math.abs(L.eintragAus(whey, 'w', 0, whey.portion).naehrwerte.eiweiss - 23.4) < 1e-9);
+  assert.equal(L.Sortiment.find((v) => v.name.startsWith('Ashwagandha')).produkt.kurWochen, 12);
+  assert(!V.some((v) => v.gruppe === 'PULVER' && ['w_q10', 'w_curcumin'].includes(v.keys[0])));
+  const ohneInfo = [...new Set(L.Sortiment.flatMap((v) => v.keys))].filter((k) => !L.Wissen.info(k)).sort();
+  assert.deepEqual(ohneInfo, ['b1', 'b2', 'b5', 'mangan', 'niacin']);
+  const eisen = { ...L.Sortiment.find((v) => v.name === 'Eisen 14 mg').produkt, id: 'e', plan: ['MORGENS', 'ABENDS', 'TAGSUEBER'] };
+  assert(L.Wissen.planPruefen([eisen]).some((h) => h.ernst && h.text.includes('Eisen')));
+  assert(L.Wissen.info('zink').tippVoll.includes('BfR'));
+});
+ok('Etikett: Glutaminsäure ist kein Glutamin', () => {
+  const r = L.Naehrwerttabelle.lesen(['Nährwerte pro 100 g', 'Eiweiß 80 g', 'L-Glutaminsäure 13,5 g', 'L-Glutamin 5 g']);
+  assert.equal(r.naehrwerte.mikros.w_glutamin, 5);
 });
 ok('Warnungen des Tages: Höchstmengen aus dem Wissen', () => {
   let s = L.neuerStand();

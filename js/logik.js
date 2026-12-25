@@ -290,6 +290,11 @@ export const Wirkstoffe = [
   w('htp', '5-HTP', 'mg', 100, '5-htp', '5-hydroxytryptophan'),
   w('ashwagandha', 'Ashwagandha', 'mg', 600, 'ashwagandha', 'ksm-66', 'withania'),
   w('bcaa', 'BCAA / EAA', 'g', 5, 'bcaa', 'essentielle aminosauren', 'leucin'),
+  // Nicht „glutamin“ allein: „Glutaminsäure“ steht im Aminosäureprofil fast jedes Proteinpulvers.
+  w('glutamin', 'L-Glutamin', 'g', 5, 'l-glutamin', 'glutamine'),
+  w('theanin', 'L-Theanin', 'mg', 200, 'l-theanin', 'theanin', 'theanine'),
+  w('q10', 'Coenzym Q10', 'mg', 100, 'coenzym q10', 'coenzyme q10', 'ubiquinol', 'ubichinon'),
+  w('curcumin', 'Curcumin', 'mg', 100, 'curcumin', 'curcuminoide'),
   w('natrium', 'Natrium', 'mg', 0, 'natrium', 'sodium'),
 ];
 
@@ -579,26 +584,36 @@ export const Boost = {
 // ---------- Wissen: Höchstmengen, Wechselwirkungen, Kur und Zeitpunkt (wie Wissen.kt) ----------
 
 /**
- * Grundlage: EFSA-Höchstmengen (Tolerable Upper Intake Level), BfR-Empfehlungen für Nahrungsergänzungsmittel.
+ * Grundlage: EFSA-Höchstmengen (Tolerable Upper Intake Level, Eisen: Safe Level 2024), BfR-Höchstmengenvorschläge für
+ * Nahrungsergänzungsmittel (2021, aktualisiert 2023/2024; [nemText], nur Hinweis), BfR zu Curcumin (2021).
  * Orientierung, keine Beratung. [maxTag] in der Einheit aus [Mikros] (0 = keine feste Grenze).
  */
 export const Wissen = (() => {
   const M = 'MORGENS', V = 'VOR_TRAINING', N = 'NACH_TRAINING', T = 'TAGSUEBER', A = 'ABENDS';
-  const i = (key, tipp, maxTag = 0, maxText = '', o = {}) => ({ key, tipp, maxTag, maxText, kurWochen: o.kur || 0, zeitpunkte: o.zeit || [] });
+  const i = (key, tipp, maxTag = 0, maxText = '', o = {}) => ({
+    key, tipp, maxTag, maxText, kurWochen: o.kur || 0, zeitpunkte: o.zeit || [], nemText: o.nem || '',
+    /** Tipp mit Richtwert und BfR-Vorschlag, für Listen und Vorlagen. */
+    tippVoll: tipp + (maxText ? ` Richtwert: ${maxText}.` : '') + (o.nem ? ` BfR-Vorschlag für Nahrungsergänzungsmittel: höchstens ${o.nem}.` : ''),
+  });
   const infos = Object.fromEntries([
     // Vitamine und Mineralstoffe
-    i('vitD', 'Fettlöslich, am besten zu einer Mahlzeit. 1 µg = 40 IE.', 100, '100 µg (4000 IE) pro Tag (EFSA)', { zeit: [M] }),
-    i('vitA', 'Fettlöslich, reichert sich an. Viel davon steckt schon in Leber und Multivitaminen.', 3000, '3000 µg pro Tag (EFSA)'),
-    i('vitE', 'Fettlöslich, zu einer Mahlzeit.', 300, '300 mg pro Tag (EFSA)'),
+    i('vitD', 'Fettlöslich, am besten zu einer Mahlzeit. 1 µg = 40 IE.', 100, '100 µg (4000 IE) pro Tag (EFSA)', { zeit: [M], nem: '20 µg pro Tag' }),
+    i('vitA', 'Fettlöslich, reichert sich an. Viel davon steckt schon in Leber und Multivitaminen.', 3000, '3000 µg pro Tag (EFSA)', { nem: '200 µg pro Tag' }),
+    i('vitE', 'Fettlöslich, zu einer Mahlzeit.', 300, '300 mg pro Tag (EFSA)', { nem: '30 mg pro Tag' }),
     i('b6', 'Zu viel über längere Zeit kann Nerven schädigen.', 12, '12 mg pro Tag (EFSA 2023)'),
-    i('folat', 'Grenze gilt für Folsäure aus Supplements.', 1000, '1000 µg Folsäure pro Tag (EFSA)'),
-    i('zink', 'Zu einer Mahlzeit, nicht zusammen mit Eisen oder Calcium. Dauerhaft viel Zink senkt Kupfer.', 25, '25 mg pro Tag (EFSA)', { zeit: [T] }),
-    i('magnesium', 'Abends gut verträglich; zu viel auf einmal macht weichen Stuhl, besser aufteilen.', 250, '250 mg pro Tag aus Supplements (EFSA)', { zeit: [A] }),
-    i('calcium', 'Nicht zusammen mit Zink oder Eisen einnehmen.', 2500, '2500 mg pro Tag (EFSA)'),
-    i('selen', 'Schmaler Bereich zwischen Bedarf und zu viel.', 255, '255 µg pro Tag (EFSA 2023)'),
-    i('jod', 'Bei Schilddrüsenerkrankungen nur nach Rücksprache.', 600, '600 µg pro Tag (EFSA)'),
+    i('folat', 'Grenze gilt für Folsäure aus Supplements.', 1000, '1000 µg Folsäure pro Tag (EFSA)', { nem: '200 µg pro Tag' }),
+    i('zink', 'Zu einer Mahlzeit, nicht zusammen mit Eisen oder Calcium. Dauerhaft viel Zink senkt Kupfer.', 25, '25 mg pro Tag (EFSA)', { zeit: [T], nem: '6,5 mg pro Tag' }),
+    i('magnesium', 'Abends gut verträglich; zu viel auf einmal macht weichen Stuhl, besser aufteilen.', 250, '250 mg pro Tag aus Supplements (EFSA)', { zeit: [A], nem: '250 mg pro Tag, auf mindestens zwei Portionen verteilt' }),
+    i('calcium', 'Nicht zusammen mit Zink oder Eisen einnehmen.', 2500, '2500 mg pro Tag (EFSA)', { nem: '500 mg pro Tag' }),
+    i('selen', 'Schmaler Bereich zwischen Bedarf und zu viel.', 255, '255 µg pro Tag (EFSA 2023)', { nem: '45 µg pro Tag' }),
+    i('jod', 'Bei Schilddrüsenerkrankungen nur nach Rücksprache.', 600, '600 µg pro Tag (EFSA)', { nem: '100 µg pro Tag' }),
     i('kupfer', 'Wird von viel Zink verdrängt.', 5, '5 mg pro Tag (EFSA)'),
-    i('eisen', 'Nur bei nachgewiesenem Mangel; nicht mit Calcium, Kaffee oder Tee.', 0),
+    i('eisen', 'Nur bei nachgewiesenem Mangel ergänzen; nicht mit Calcium, Kaffee oder Tee. Schwarzer Stuhl ist harmlos.', 40, '40 mg pro Tag insgesamt (EFSA 2024)', { nem: '6 mg pro Tag' }),
+    i('vitC', 'Wasserlöslich, Überschuss wird ausgeschieden. Mehr als 1 g auf einmal kann den Magen reizen; bei Nierensteinen vorsichtig.', 0, '', { nem: '250 mg pro Tag' }),
+    i('vitK', 'Fettlöslich, zu einer Mahlzeit. Bei Blutverdünnern wie Marcumar nur nach Rücksprache.', 0, '', { nem: '80 µg Vitamin K1 bzw. 25 µg K2 pro Tag' }),
+    i('b12', 'Wasserlöslich; wichtig vor allem bei veganer Ernährung. Hoch dosierte Tabletten sind üblich, weil nur ein kleiner Teil aufgenommen wird.', 0, '', { nem: '25 µg pro Tag' }),
+    i('biotin', 'Hohe Dosen verfälschen Laborwerte (z. B. Schilddrüse, Herz): einige Tage vor einer Blutabnahme pausieren und Bescheid sagen.'),
+    i('kalium', 'Nur in kleinen Mengen ergänzen; bei Nierenerkrankungen oder Blutdruckmitteln nur nach Rücksprache.', 0, '', { nem: '500 mg pro Tag' }),
     i('omega3', 'Zu einer Mahlzeit. EPA und DHA zusammen bis 5 g pro Tag gelten als unbedenklich (EFSA).', 5, '5 g EPA + DHA pro Tag (EFSA)'),
     i('koffein', 'Nicht nach etwa 16 Uhr, sonst leidet der Schlaf.', 400, '400 mg pro Tag, 200 mg auf einmal (EFSA)', { zeit: [M, V] }),
     // Wirkstoffe
@@ -618,6 +633,11 @@ export const Wissen = (() => {
     i('w_htp', 'Abends, nüchtern. Nie am selben Tag wie L-Tryptophan und nicht mit Antidepressiva (SSRI, MAO-Hemmer).', 100, '50–100 mg abends', { zeit: [A] }),
     i('w_ashwagandha', 'Am besten als Kur von 8 bis 12 Wochen. Nicht bei Schilddrüsen- oder Lebererkrankungen, nicht in der Schwangerschaft.', 600, '300–600 mg Extrakt pro Tag', { kur: 12, zeit: [M, A] }),
     i('w_bcaa', 'Bei genug Eiweiß am Tag meist überflüssig.', 0),
+    i('w_glutamin', 'Bei genug Eiweiß bringt zusätzliches Glutamin den Muskeln kaum etwas.', 0, '5–10 g pro Tag üblich', { zeit: [N] }),
+    i('w_theanin', 'Mit Koffein dämpft es die Nervosität, ohne müde zu machen; abends allein zum Runterkommen.', 0, '100–400 mg pro Tag üblich', { zeit: [M, V, A] }),
+    i('w_q10', 'Fettlöslich, zu einer Mahlzeit. Bei Blutverdünnern wie Marcumar nur nach Rücksprache.', 0, '100–200 mg pro Tag üblich', { zeit: [T] }),
+    i('w_curcumin', 'Zu einer Mahlzeit. Bei Präparaten mit Piperin oder besserer Aufnahme sind Leberschäden berichtet: nicht bei Leber- oder Gallenerkrankungen, mit Blutverdünnern oder in der Schwangerschaft, und nicht dauerhaft hoch dosiert.', 0,
+      '3 mg je kg Körpergewicht pro Tag aus allen Quellen (EFSA/BfR), bei 70 kg etwa 210 mg', { zeit: [T] }),
     i('w_natrium', 'Elektrolyte vor allem bei viel Schweiß; Natrium kommt auch über Salz.', 0),
   ].map((x) => [x.key, x]));
 
@@ -683,9 +703,8 @@ export const Wissen = (() => {
       for (const k of keys) {
         const i = infos[k];
         const v = werte[k] || 0;
-        const grenze = i.maxText ? ` Richtwert: ${i.maxText}.` : '';
         const plan = v > 0 ? ` Laut Plan ${menge(k, v)} pro Tag.` : '';
-        h.push({ text: `${name(k)}: ${i.tipp}${grenze}${plan}`, ernst: zuViel(i, v) });
+        h.push({ text: `${name(k)}: ${i.tippVoll}${plan}`, ernst: zuViel(i, v) });
         if (p.plan.length && i.zeitpunkte.length && !p.plan.some((z) => i.zeitpunkte.includes(z))) {
           h.push({ text: `${name(k)} passt eher zu: ${i.zeitpunkte.map((z) => Zeitpunkt[z].text).join(' oder ')}.`, ernst: false });
         }
@@ -845,7 +864,8 @@ export const Naehrwerttabelle = (() => {
         break;
       }
       if (vergeben[i]) return;
-      const t = mikroFelder.find(([n]) => zeile.includes(n));
+      // „L-Glutaminsäure“ aus dem Aminosäureprofil ist kein Glutamin-Zusatz.
+      const t = mikroFelder.find(([n, m]) => zeile.includes(n) && !(m.key === 'w_glutamin' && zeile.includes('glutaminsaure')));
       if (!t) return;
       const mikro = t[1];
       if (gefunden.has(mikro.key)) return;
@@ -1280,60 +1300,132 @@ export const Vorlagen = (() => {
     v('mp_impact', 'MyProtein', 'Impact Whey Protein', P, 25, 'Messlöffel', { kcal: 103, eiweiss: 21, kh: 1, zucker: 1, fett: 1.9, plan: ['NACH_TRAINING'] }),
     v('mp_vitd3', 'MyProtein', 'Vitamin D3 Elite', S_, 0.3, 'Softgel', { mikros: { vitD: 62.5 }, plan: ['MORGENS'] }),
     v('mp_ashwagandha', 'MyProtein', 'Ashwagandha KSM-66', S_, 0.6, 'Kapsel', { mikros: { w_ashwagandha: 500 }, plan: ['MORGENS'], kur: 12 }),
-    // Allgemein (ohne Marke)
-    v('kreatin', 'Allgemein', 'Kreatin Monohydrat', S_, 5, 'Messlöffel', { mikros: { w_kreatin: 5 }, plan: ['TAGSUEBER'] }),
-    v('casein', 'Allgemein', 'Casein Protein', P, 30, 'Messlöffel', { kcal: 110, eiweiss: 24, kh: 1.5, fett: 0.6, plan: ['ABENDS'] }),
-    v('vegan', 'Allgemein', 'Veganes Protein', P, 30, 'Messlöffel', { kcal: 115, eiweiss: 21, kh: 2, fett: 2 }),
-    v('betaalanin', 'Allgemein', 'Beta-Alanin', S_, 3.2, 'Portion', { mikros: { w_betaalanin: 3.2 }, plan: ['VOR_TRAINING'] }),
-    v('citrullin', 'Allgemein', 'Citrullin Malat', S_, 6, 'Portion', { mikros: { w_citrullin: 6 }, plan: ['VOR_TRAINING'] }),
-    v('omega3', 'Allgemein', 'Omega-3 Kapseln (1000 mg Fischöl)', S_, 1.4, 'Kapsel', { kcal: 9, fett: 1, mikros: { omega3: 0.3 } }),
-    v('vitd3', 'Allgemein', 'Vitamin D3 1000 IE', S_, 0.25, 'Tablette', { mikros: { vitD: 25 }, plan: ['MORGENS'] }),
-    v('magnesium', 'Allgemein', 'Magnesium 300 mg', S_, 1, 'Kapsel', { mikros: { magnesium: 300 }, plan: ['ABENDS'] }),
-    v('zink', 'Allgemein', 'Zink 10 mg', S_, 0.4, 'Tablette', { mikros: { zink: 10 } }),
-    v('koffein200', 'Allgemein', 'Koffeinkapsel 200 mg', B, 0.5, 'Kapsel', { koffein: 200, plan: ['VOR_TRAINING'] }),
   ];
 })();
 
-// ---------- Plan-Vorlagen (wie Vorlagen.kt) ----------
+// ---------- Standardsortiment und Plan-Vorlagen (wie Vorlagen.kt) ----------
+
+/** Gruppen des Standardsortiments in Anzeige-Reihenfolge. */
+export const SORTIMENT_GRUPPEN = {
+  VITAMINE: 'Vitamine', MINERALSTOFFE: 'Mineralstoffe', FETTSAEUREN: 'Omega-3', PROTEIN: 'Protein', SPORT: 'Sport und Leistung',
+  BOOSTER: 'Booster und Koffein', RUHE: 'Schlaf und Ruhe', SONSTIGES: 'Sonstiges', PULVER: 'Reine Pulver (Feinwaage)',
+};
 
 /**
- * Vorlagen zum Plan-Erstellen: ein paar typische Kapseln und je Wirkstoff ein reines Pulver (Portion 1 g, Menge je
+ * Standardsortiment: gängige Supplements, Proteine und Booster ohne Marke, mit typischer Menge je Kapsel, Tablette
+ * oder Messlöffel (gleiche Liste wie Vorlagen.sortiment in der Android-App). Werte je Portion, gespeichert pro 100 g,
+ * als Richtwert markiert. { name, beschreibung, produkt, keys, gruppe }
+ */
+export const Sortiment = (() => {
+  const st = (gruppe, name, kategorie, gramm, portionName, beschreibung, o = {}) => {
+    const f = 100 / gramm;
+    const mikros = o.mikros || {};
+    const kuren = Object.keys(mikros).map((k) => Wissen.info(k)?.kurWochen || 0).filter((w) => w > 0);
+    const p = produkt({
+      id: '', name, portion: gramm, portionName, kategorie, pruefen: true, koffeinMgPro100: (o.koffein || 0) * f,
+      kurWochen: kuren.length ? Math.min(...kuren) : 0,
+      naehrwerte: {
+        kcal: (o.kcal || 0) * f, fett: (o.fett || 0) * f, kohlenhydrate: (o.kh || 0) * f, zucker: (o.zucker || 0) * f,
+        eiweiss: (o.eiweiss || 0) * f, salz: (o.salz || 0) * f,
+        mikros: Object.fromEntries(Object.entries(mikros).map(([k, x]) => [k, x * f])),
+      },
+    });
+    return { name, beschreibung, produkt: p, keys: [...Object.keys(mikros), ...(o.koffein ? ['koffein'] : [])], gruppe };
+  };
+  const S_ = 'SUPPLEMENT', P = 'PROTEIN', B = 'BOOSTER';
+  const VI = 'VITAMINE', MI = 'MINERALSTOFFE', FS = 'FETTSAEUREN', PR = 'PROTEIN', SP = 'SPORT', BO = 'BOOSTER', RU = 'RUHE', SO = 'SONSTIGES';
+  return [
+    // Vitamine
+    st(VI, 'Vitamin D3 1000 IE', S_, 0.25, 'Tablette', '25 µg je Tablette', { mikros: { vitD: 25 } }),
+    st(VI, 'Vitamin D3 2000 IE', S_, 0.3, 'Kapsel', '50 µg je Kapsel', { mikros: { vitD: 50 } }),
+    st(VI, 'Vitamin D3 + K2', S_, 0.3, 'Kapsel', '25 µg D3 (1000 IE) + 100 µg K2 je Kapsel', { mikros: { vitD: 25, vitK: 100 } }),
+    st(VI, 'Vitamin C 500 mg', S_, 0.7, 'Kapsel', '500 mg je Kapsel', { mikros: { vitC: 500 } }),
+    st(VI, 'Vitamin B12 500 µg', S_, 0.25, 'Lutschtablette', '500 µg je Tablette', { mikros: { b12: 500 } }),
+    st(VI, 'Vitamin-B-Komplex', S_, 0.5, 'Kapsel', 'alle B-Vitamine, etwa Tagesbedarf',
+      { mikros: { b1: 1.1, b2: 1.4, niacin: 16, b5: 6, b6: 1.4, biotin: 50, folat: 200, b12: 2.5 } }),
+    st(VI, 'Multivitamin + Mineralstoffe', S_, 1.4, 'Tablette', 'etwa Tagesbedarf, Durchschnitt üblicher A–Z-Tabletten', {
+      mikros: {
+        vitA: 400, vitD: 5, vitE: 12, vitK: 30, vitC: 80, b1: 1.1, b2: 1.4, niacin: 16, b5: 6, b6: 1.4, biotin: 50, folat: 200, b12: 2.5,
+        calcium: 120, magnesium: 60, eisen: 5, zink: 5, selen: 30, jod: 100, kupfer: 0.5, mangan: 1,
+      },
+    }),
+    st(VI, 'Folsäure 400 µg', S_, 0.2, 'Tablette', '400 µg je Tablette', { mikros: { folat: 400 } }),
+    st(VI, 'Biotin 5000 µg', S_, 0.2, 'Tablette', '5000 µg je Tablette', { mikros: { biotin: 5000 } }),
+    st(VI, 'Vitamin E 30 mg', S_, 0.3, 'Kapsel', '30 mg je Kapsel', { mikros: { vitE: 30 } }),
+    // Mineralstoffe
+    st(MI, 'Magnesium 150 mg', S_, 1, 'Kapsel', '150 mg je Kapsel', { mikros: { magnesium: 150 } }),
+    st(MI, 'Magnesium 300 mg', S_, 1.5, 'Tablette', '300 mg je Tablette', { mikros: { magnesium: 300 } }),
+    st(MI, 'Zink 10 mg', S_, 0.4, 'Tablette', '10 mg je Tablette', { mikros: { zink: 10 } }),
+    st(MI, 'Zink 25 mg', S_, 0.5, 'Kapsel', '25 mg je Kapsel', { mikros: { zink: 25 } }),
+    st(MI, 'ZMA (Zink, Magnesium, B6)', S_, 0.8, 'Kapsel', 'je Kapsel 10 mg Zink, 150 mg Magnesium, 3,5 mg B6', { mikros: { zink: 10, magnesium: 150, b6: 3.5 } }),
+    st(MI, 'Eisen 14 mg', S_, 0.4, 'Kapsel', '14 mg je Kapsel', { mikros: { eisen: 14 } }),
+    st(MI, 'Calcium 500 mg', S_, 1.5, 'Tablette', '500 mg je Tablette', { mikros: { calcium: 500 } }),
+    st(MI, 'Calcium + Vitamin D3', S_, 1.5, 'Tablette', '600 mg Calcium + 10 µg D3 je Tablette', { mikros: { calcium: 600, vitD: 10 } }),
+    st(MI, 'Selen 55 µg', S_, 0.2, 'Tablette', '55 µg je Tablette', { mikros: { selen: 55 } }),
+    st(MI, 'Jod 100 µg', S_, 0.1, 'Tablette', '100 µg je Tablette', { mikros: { jod: 100 } }),
+    st(MI, 'Elektrolytpulver (zuckerfrei)', S_, 5, 'Beutel', 'je Beutel 500 mg Natrium, 300 mg Kalium, 60 mg Magnesium',
+      { mikros: { w_natrium: 500, kalium: 300, magnesium: 60 }, kcal: 2, salz: 1.25 }),
+    // Omega-3
+    st(FS, 'Omega-3 Fischöl 1000 mg', S_, 1.4, 'Kapsel', '0,3 g EPA + DHA je Kapsel', { mikros: { omega3: 0.3 }, kcal: 9, fett: 1 }),
+    st(FS, 'Omega-3 hochdosiert', S_, 1.4, 'Kapsel', '0,6 g EPA + DHA je Kapsel', { mikros: { omega3: 0.6 }, kcal: 9, fett: 1 }),
+    st(FS, 'Omega-3 Algenöl (vegan)', S_, 1, 'Kapsel', '0,4 g EPA + DHA je Kapsel', { mikros: { omega3: 0.4 }, kcal: 7, fett: 0.8 }),
+    // Protein (Werte für das Pulver, ohne Milch)
+    st(PR, 'Whey Protein', P, 30, 'Messlöffel', 'Konzentrat, Messlöffel 30 g, Durchschnittswerte', { kcal: 114, eiweiss: 23.4, kh: 1.8, zucker: 1.2, fett: 1.5, salz: 0.15 }),
+    st(PR, 'Whey Isolat', P, 30, 'Messlöffel', 'Isolat (auch Clear Whey), Messlöffel 30 g', { kcal: 111, eiweiss: 26.4, kh: 0.6, zucker: 0.3, fett: 0.2, salz: 0.1 }),
+    st(PR, 'Casein', P, 30, 'Messlöffel', 'langsam verdaulich, gern abends', { kcal: 108, eiweiss: 24, kh: 1.5, zucker: 0.9, fett: 0.5, salz: 0.2 }),
+    st(PR, 'Veganes Protein (Erbse/Reis)', P, 30, 'Messlöffel', 'Mehrkomponenten, Messlöffel 30 g', { kcal: 114, eiweiss: 21.6, kh: 1.8, zucker: 0.5, fett: 2.1, salz: 0.45 }),
+    st(PR, 'Kollagen-Peptide', P, 10, 'Portion', '10 g je Portion', { mikros: { w_kollagen: 10 }, kcal: 36, eiweiss: 9 }),
+    st(PR, 'Weight Gainer', P, 100, 'Portion', 'Portion 100 g, viel Kohlenhydrate', { kcal: 380, eiweiss: 20, kh: 70, zucker: 15, fett: 3, salz: 0.3 }),
+    // Sport und Leistung
+    st(SP, 'Kreatin Monohydrat', S_, 5, 'Messlöffel', '5 g je Messlöffel', { mikros: { w_kreatin: 5 } }),
+    st(SP, 'Beta-Alanin', S_, 3.2, 'Messlöffel', '3,2 g je Portion', { mikros: { w_betaalanin: 3.2 } }),
+    st(SP, 'Citrullin-Malat 2:1', S_, 8, 'Portion', '8 g, davon etwa 5,3 g Citrullin', { mikros: { w_citrullin: 5.3 } }),
+    st(SP, 'HMB 1000 mg', S_, 1.2, 'Kapsel', '1 g je Kapsel, üblich 3 × am Tag', { mikros: { w_hmb: 1 } }),
+    st(SP, 'EAA (essentielle Aminosäuren)', S_, 10, 'Portion', '10 g je Portion', { mikros: { w_bcaa: 10 }, kcal: 40, eiweiss: 10 }),
+    st(SP, 'BCAA 2:1:1', S_, 5, 'Portion', '5 g je Portion', { mikros: { w_bcaa: 5 }, kcal: 20, eiweiss: 5 }),
+    st(SP, 'L-Glutamin', S_, 5, 'Messlöffel', '5 g je Portion', { mikros: { w_glutamin: 5 }, kcal: 20, eiweiss: 5 }),
+    st(SP, 'Arginin (AAKG)', S_, 3, 'Portion', '3 g je Portion', { mikros: { w_arginin: 3 } }),
+    // Booster und Koffein
+    st(BO, 'Koffein 200 mg', B, 0.5, 'Tablette', '200 mg je Tablette', { koffein: 200 }),
+    st(BO, 'Guarana 100 mg Koffein', B, 1, 'Kapsel', 'Extrakt mit 100 mg Koffein je Kapsel', { koffein: 100 }),
+    st(BO, 'Koffein + L-Theanin', B, 0.5, 'Kapsel', '100 mg Koffein + 200 mg L-Theanin', { mikros: { w_theanin: 200 }, koffein: 100 }),
+    st(BO, 'Pre-Workout-Booster', B, 15, 'Portion', 'Durchschnitt: 200 mg Koffein, 6 g Citrullin, 3,2 g Beta-Alanin, Taurin, Tyrosin',
+      { mikros: { w_citrullin: 6, w_betaalanin: 3.2, w_taurin: 1, w_tyrosin: 1 }, koffein: 200, kcal: 10 }),
+    st(BO, 'Pump-Booster (ohne Koffein)', B, 15, 'Portion', 'Durchschnitt: 6 g Citrullin, 3 g Arginin, 1 g Taurin',
+      { mikros: { w_citrullin: 6, w_arginin: 3, w_taurin: 1 }, kcal: 10 }),
+    // Schlaf und Ruhe
+    st(RU, 'Glycin', S_, 3, 'Messlöffel', '3 g je Portion', { mikros: { w_glycin: 3 } }),
+    st(RU, 'L-Theanin 200 mg', S_, 0.4, 'Kapsel', '200 mg je Kapsel', { mikros: { w_theanin: 200 } }),
+    st(RU, 'Ashwagandha (KSM-66)', S_, 0.5, 'Kapsel', '300 mg Extrakt je Kapsel', { mikros: { w_ashwagandha: 300 } }),
+    st(RU, '5-HTP 100 mg', S_, 0.3, 'Kapsel', '100 mg je Kapsel', { mikros: { w_htp: 100 } }),
+    st(RU, 'L-Tryptophan 500 mg', S_, 0.7, 'Kapsel', '500 mg je Kapsel', { mikros: { w_tryptophan: 500 } }),
+    // Sonstiges
+    st(SO, 'Coenzym Q10 100 mg', S_, 0.5, 'Kapsel', '100 mg je Kapsel', { mikros: { w_q10: 100 } }),
+    st(SO, 'Kurkuma-Extrakt', S_, 0.5, 'Kapsel', '100 mg Curcumin je Kapsel', { mikros: { w_curcumin: 100 } }),
+    st(SO, 'NAC 600 mg', S_, 0.8, 'Kapsel', '600 mg je Kapsel', { mikros: { w_nac: 600 } }),
+    st(SO, 'Acetyl-L-Carnitin 500 mg', S_, 0.7, 'Kapsel', '500 mg je Kapsel', { mikros: { w_carnitin: 500 } }),
+    st(SO, 'L-Tyrosin 500 mg', S_, 0.7, 'Kapsel', '500 mg je Kapsel', { mikros: { w_tyrosin: 0.5 } }),
+  ];
+})();
+
+/**
+ * Vorlagen zum Plan-Erstellen: das Standardsortiment und je Wirkstoff ein reines Pulver (Portion 1 g, Menge je
  * Einnahme = übliche Dosis). Beim Hinzufügen wird ein eigenes Produkt angelegt; Werte bleiben als Richtwert markiert,
- * bis sie mit dem Etikett abgeglichen sind. { name, beschreibung, produkt, keys }
+ * bis sie mit dem Etikett abgeglichen sind. { name, beschreibung, produkt, keys, gruppe }
  */
 export const PlanVorlagen = (() => {
+  const keinPulver = new Set(['w_q10', 'w_curcumin', 'w_ashwagandha', 'w_htp']);
   const pulver = (m) => {
     const proGramm = m.einheit === 'g' ? 1 : m.einheit === 'mg' ? 1000 : 1_000_000;
     const dosisG = m.dosis / proGramm;
+    const name = `${m.name} (Pulver)`;
     const p = produkt({
-      id: '', name: m.name, portion: 1, kategorie: 'SUPPLEMENT', pruefen: true, planMenge: dosisG > 0 ? dosisG : 1,
+      id: '', name, portion: 1, kategorie: 'SUPPLEMENT', pruefen: true, planMenge: dosisG > 0 ? dosisG : 1,
       naehrwerte: { mikros: { [m.key]: proGramm * 100 } }, kurWochen: Wissen.info(m.key)?.kurWochen || 0,
     });
-    return { name: m.name, beschreibung: `Pulver, Feinwaage · üblich ${Format.zahl(m.dosis, 2)} ${m.einheit} pro Tag`, produkt: p, keys: [m.key] };
+    return { name, beschreibung: `Pulver, Feinwaage · üblich ${Format.zahl(m.dosis, 2)} ${m.einheit} pro Tag`, produkt: p, keys: [m.key], gruppe: 'PULVER' };
   };
-  const kapsel = (name, gramm, portionName, kategorie, mikros, koffeinMg, beschreibung) => {
-    const f = 100 / gramm;
-    const p = produkt({
-      id: '', name, portion: gramm, portionName, kategorie, pruefen: true, koffeinMgPro100: koffeinMg * f,
-      naehrwerte: { mikros: Object.fromEntries(Object.entries(mikros).map(([k, v]) => [k, v * f])) },
-    });
-    return { name, beschreibung, produkt: p, keys: [...Object.keys(mikros), ...(koffeinMg > 0 ? ['koffein'] : [])] };
-  };
-  return [
-    kapsel('Vitamin D3 1000 IE', 0.3, 'Kapsel', 'SUPPLEMENT', { vitD: 25 }, 0, '25 µg je Kapsel'),
-    kapsel('Magnesium', 1, 'Kapsel', 'SUPPLEMENT', { magnesium: 150 }, 0, '150 mg je Kapsel'),
-    kapsel('Zink', 0.5, 'Kapsel', 'SUPPLEMENT', { zink: 10 }, 0, '10 mg je Kapsel'),
-    kapsel('Omega-3', 1, 'Kapsel', 'SUPPLEMENT', { omega3: 0.3 }, 0, '0,3 g EPA + DHA je Kapsel'),
-    kapsel('Koffein 200 mg', 0.5, 'Tablette', 'BOOSTER', {}, 200, '200 mg je Tablette'),
-    {
-      name: 'Whey Protein', beschreibung: 'Messlöffel 30 g, Durchschnittswerte', keys: [],
-      produkt: produkt({
-        id: '', name: 'Whey Protein', portion: 30, portionName: 'Messlöffel', kategorie: 'PROTEIN', pruefen: true,
-        naehrwerte: { kcal: 380, fett: 5, kohlenhydrate: 6, zucker: 4, eiweiss: 78, salz: 0.5 },
-      }),
-    },
-    ...Wirkstoffe.filter((m) => m.dosis > 0).map(pulver),
-  ];
+  return [...Sortiment, ...Wirkstoffe.filter((m) => m.dosis > 0 && !keinPulver.has(m.key)).map(pulver)];
 })();
 
 // ---------- Suche (wie Suchtext in der Android-App) ----------
