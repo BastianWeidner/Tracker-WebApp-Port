@@ -13,7 +13,7 @@ import { layoutZeichnen } from './teilbild-layouts.js';
 import { profilKurz } from './profil.js';
 import { html, Page, Abschnitt, Hinweis, Klein, Leer, Knopf, Balken, Eingabe, ZahlFeld, Auswahl, Schalter, Zaehler, Chips, Chip, Dialog } from './teile.js';
 
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 
 // ---------- Zeit ----------
 
@@ -191,6 +191,17 @@ export function FoodApp({ zurUebersicht, profilOeffnen }) {
     planNeu: (z) => vm.ersetzen({ typ: 'produkt', id: null, schluessel: neueId(), vorlage: L.produkt({ kategorie: 'SUPPLEMENT', plan: [z] }) }),
     vorlageUebernehmen(v) {
       const p = { ...L.produkt(v.produkt), id: neueId(), vorlage: v.produkt.id };
+      aendern((x) => S.speichern(x, p));
+      return p;
+    },
+    /**
+     * Produkt aus dem Standardsortiment übernehmen (ohne Plan). Gibt es schon ein eigenes Produkt mit dem Namen, wird
+     * das genommen statt einer Kopie. Gibt das Produkt zurück.
+     */
+    sortimentUebernehmen(v) {
+      const da = vm.s.produkte.find((p) => p.name === v.name);
+      if (da) return da;
+      const p = { ...L.produkt(v.produkt), id: neueId(), plan: [] };
       aendern((x) => S.speichern(x, p));
       return p;
     },
@@ -698,6 +709,10 @@ function ProdukteTab({ vm, auswahl }) {
   const fremd = useFremdSuche(suche, !filter || filter === 'LEBENSMITTEL');
   const eigeneEans = new Set(vm.s.produkte.map((p) => p.ean).filter(Boolean));
   const db = fremd.db.filter((d) => !eigeneEans.has(d.ean));
+  // Standardsortiment beim Suchen direkt als Treffer, ohne Namen eigener Produkte (wie Android).
+  const eigeneNamen = new Set(vm.s.produkte.map((p) => p.name));
+  const sortiment = suche.trim() && !code && filter !== 'LEBENSMITTEL'
+    ? L.Suchtext.filtern(L.Sortiment.filter((v) => !eigeneNamen.has(v.name)), suche, (v) => v.name, 8) : [];
   const blsWaehlen = (l) => vm.oeffnen({
     typ: 'produkt', id: null, eintragen: auswahl, schluessel: neueId(),
     vorlage: L.produkt({ name: l.name, fluessig: l.fluessig, portion: l.stueckG || (l.fluessig ? 250 : 100), naehrwerte: l.naehrwerte }),
@@ -716,7 +731,7 @@ function ProdukteTab({ vm, auswahl }) {
         <${Chip} an=${!filter} onClick=${() => setFilter(null)}>Alle<//>
         ${KATEGORIEN.map((k) => html`<${Chip} an=${filter === k} onClick=${() => setFilter(filter === k ? null : k)}>${Kategorie[k].symbol} ${Kategorie[k].mehrzahl}<//>`)}
       </div>
-      ${(filter && filter !== 'LEBENSMITTEL') && html`<${Knopf} art="umriss" klasse="flach" onClick=${() => vm.oeffnen({ typ: 'vorlagen' })}>＋ Supplements, Proteine und Booster aus Vorlagen<//>`}
+      ${(filter && filter !== 'LEBENSMITTEL') && html`<${Knopf} art="umriss" klasse="flach" onClick=${() => vm.oeffnen({ typ: 'vorlagen', eintragen: auswahl })}>📋 Standardsortiment und Markenprodukte<//>`}
       ${suchtAktiv && (db.length || fremd.bls.length || fremd.laedt) && html`<h3 class="zwischen">Meine Produkte</h3>`}
       ${!liste.length && html`<${Leer}>${suchtAktiv ? 'Keine eigenen Produkte gefunden.' : 'Noch keine Produkte.'}<//>`}
       ${liste.map((p) => html`
@@ -728,6 +743,12 @@ function ProdukteTab({ vm, auswahl }) {
           <button class="stern" aria-label=${p.favorit ? 'Favorit entfernen' : 'Als Favorit'} onClick=${() => vm.favorit(p)}>${p.favorit ? '★' : '☆'}</button>
           <button class="knopf text" onClick=${() => vm.oeffnen({ typ: 'produkt', id: p.id })}>Ändern</button>
         </div>`)}
+      ${sortiment.length > 0 && html`<h3 class="zwischen">Standardsortiment</h3>
+        ${sortiment.map((v) => html`<button class="wahl" key=${'st' + v.name} onClick=${() => {
+          const p = vm.sortimentUebernehmen(v);
+          vm.oeffnen(auswahl ? { typ: 'eintragen', produktId: p.id } : { typ: 'produkt', id: p.id, schluessel: neueId() });
+        }}>
+          <span>${Kategorie[v.produkt.kategorie].symbol} ${v.name}</span><span class="klein">${v.beschreibung} · ${L.SORTIMENT_GRUPPEN[v.gruppe]}</span></button>`)}`}
       ${fremd.laedt && html`<div class="status"><span class="kreisel"></span>Suche in den Datenbanken …</div>`}
       ${db.length > 0 && html`<h3 class="zwischen">Barcode-Datenbank</h3>
         ${db.map((d) => html`<button class="wahl" key=${'db' + d.ean} onClick=${() => vm.oeffnen({ ...dbAnsicht(d, auswahl), id: null, vorlage: L.dbAlsProdukt(d) })}>
@@ -735,7 +756,7 @@ function ProdukteTab({ vm, auswahl }) {
       ${fremd.bls.length > 0 && html`<h3 class="zwischen">Lebensmittel (BLS)</h3>
         ${fremd.bls.map((l) => html`<button class="wahl" key=${'bls' + l.id} onClick=${() => blsWaehlen(l)}>
           <span>${l.name}</span><span class="klein">${l.gruppe} · ${nwText(l.naehrwerte, l.fluessig)}</span></button>`)}`}
-      ${suchtAktiv && !fremd.laedt && fremd.frage === suche.trim() && !liste.length && !db.length && !fremd.bls.length && (!filter || filter === 'LEBENSMITTEL')
+      ${suchtAktiv && !fremd.laedt && fremd.frage === suche.trim() && !liste.length && !sortiment.length && !db.length && !fremd.bls.length && (!filter || filter === 'LEBENSMITTEL')
         && html`<${Klein} leise>Auch in den Datenbanken nichts gefunden. Anders schreiben oder scannen.<//>`}
     <//>`;
 }
@@ -796,7 +817,8 @@ function PlanHinzufuegenScreen({ vm, a }) {
   const eigene = vm.s.produkte.filter((p) => L.istBoost(p.kategorie) && !p.plan.includes(z) && passt(p.name))
     .sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()));
   const vorlagen = L.PlanVorlagen.filter((v) => passt(v.name));
-  const marken = L.Vorlagen.filter((v) => passt(`${v.produkt.name} ${v.marke}`) && v.marke !== 'Allgemein');
+  const marken = L.Vorlagen.filter((v) => passt(`${v.produkt.name} ${v.marke}`));
+  const gruppen = Object.keys(L.SORTIMENT_GRUPPEN).filter((g) => vorlagen.some((v) => v.gruppe === g));
   return html`
     <${Page} titel=${`${Zeitpunkt[z].symbol} ${Zeitpunkt[z].text}: hinzufügen`} zurueck=${vm.zurueck}
       unten=${html`<${Knopf} art="umriss" onClick=${() => vm.planNeu(z)}>+ Eigenes Supplement anlegen<//>`}>
@@ -808,16 +830,17 @@ function PlanHinzufuegenScreen({ vm, a }) {
         </button>`)}`}
       <h3 class="zwischen">Vorlagen</h3>
       <${Klein}>Legt ein eigenes Produkt mit üblicher Menge an; danach Name, Menge und Etikett anpassen.<//>
-      ${vorlagen.map((v) => {
+      ${gruppen.map((g) => html`<p class="klein stark-farbe" key=${'g' + g}>${L.SORTIMENT_GRUPPEN[g]}</p>
+      ${vorlagen.filter((v) => v.gruppe === g).map((v) => {
         const tipp = v.keys.map((k) => L.Wissen.info(k)).find(Boolean);
         const passtZeit = !tipp || !tipp.zeitpunkte.length || tipp.zeitpunkte.includes(z);
         return html`<button class="wahl" key=${'v:' + v.name} onClick=${() => vm.vorlageAnlegen(v.produkt, z)}>
           <span class="name">${v.name}</span>
           <span class="klein">${v.beschreibung}</span>
-          ${tipp && html`<span class="klein">💡 ${tipp.tipp}${tipp.maxText ? ` Richtwert: ${tipp.maxText}.` : ''}</span>`}
+          ${tipp && html`<span class="klein">💡 ${tipp.tippVoll}</span>`}
           ${!passtZeit && html`<span class="klein rot">Passt eher zu: ${tipp.zeitpunkte.map((x) => Zeitpunkt[x].text).join(' oder ')}</span>`}
         </button>`;
-      })}
+      })}`)}
       ${marken.length > 0 && html`<h3 class="zwischen">Markenprodukte</h3>
         ${marken.map((v) => html`<button class="wahl" key=${v.produkt.id} onClick=${() => vm.vorlageAnlegen({ ...v.produkt, vorlage: v.produkt.id }, z)}>
           <span class="name">${Kategorie[v.produkt.kategorie].symbol} ${v.produkt.name}</span>
@@ -828,17 +851,42 @@ function PlanHinzufuegenScreen({ vm, a }) {
 
 // ---------- Vorlagen ----------
 
-function VorlagenScreen({ vm }) {
+function VorlagenScreen({ vm, a }) {
   const [suche, setSuche] = useState('');
   const da = new Set(vm.s.produkte.map((p) => p.vorlage).filter(Boolean));
+  const namen = new Set(vm.s.produkte.map((p) => p.name));
   const liste = suche.trim() ? L.Suchtext.filtern(L.Vorlagen, suche, (v) => `${v.produkt.name} ${v.marke}`) : L.Vorlagen;
+  const sortiment = suche.trim() ? L.Suchtext.filtern(L.Sortiment, suche, (v) => `${v.name} ${L.SORTIMENT_GRUPPEN[v.gruppe]}`) : L.Sortiment;
+  const gruppen = Object.keys(L.SORTIMENT_GRUPPEN).filter((g) => sortiment.some((v) => v.gruppe === g));
   const marken = [...new Set(liste.map((v) => v.marke))];
+  const nehmen = (v) => {
+    const p = vm.sortimentUebernehmen(v);
+    if (a?.eintragen) vm.ersetzen({ typ: 'eintragen', produktId: p.id });
+    else vm.meldung(`„${p.name}“ ist jetzt unter Produkte.`);
+  };
   return html`
     <${Page} titel="Vorlagen" zurueck=${vm.zurueck}>
-      <${Klein}>Gängige Supplements, Proteine und Booster. Antippen übernimmt das Produkt mit Einnahmeplan nach Herstellerempfehlung, danach kannst du alles ändern. Die Werte sind Richtwerte, Sorten weichen ab: am besten einmal das Etikett scannen.<//>
+      <${Klein}>Standardsortiment ohne Marke und gängige Markenprodukte. Antippen übernimmt das Produkt, danach kannst du alles ändern. Die Werte sind Richtwerte, Sorten weichen ab: am besten einmal das Etikett scannen. Orientierung, keine medizinische Beratung.<//>
       <${Eingabe} label="Suchen" wert=${suche} onInput=${setSuche} />
+      ${gruppen.length > 0 && html`<h2 class="zwischen">Standardsortiment</h2>`}
+      ${gruppen.map((g) => html`
+        <h3 class="zwischen">${L.SORTIMENT_GRUPPEN[g]}</h3>
+        ${sortiment.filter((v) => v.gruppe === g).map((v) => {
+          const tipp = v.keys.map((k) => L.Wissen.info(k)).find(Boolean);
+          const schon = namen.has(v.name);
+          return html`<div class="karte produkt vorlage" key=${'st' + v.name}>
+            <div class="produkt-haupt">
+              <span class="name">${Kategorie[v.produkt.kategorie].symbol} ${v.name}</span>
+              <span class="klein">${v.beschreibung}</span>
+              ${tipp && html`<span class="klein leise">💡 ${tipp.tippVoll}</span>`}
+            </div>
+            ${schon && !a?.eintragen ? html`<span class="klein leise haken-text">✓ da</span>`
+              : html`<button class="knopf text stark" onClick=${() => nehmen(v)}>${a?.eintragen ? 'Eintragen' : 'Hinzufügen'}</button>`}
+          </div>`;
+        })}`)}
+      ${marken.length > 0 && html`<h2 class="zwischen">Markenprodukte</h2>`}
       ${marken.map((m) => html`
-        <h3 class="zwischen">${m === 'Allgemein' ? 'Ohne Marke' : m}</h3>
+        <h3 class="zwischen">${m}</h3>
         ${liste.filter((v) => v.marke === m).map((v) => {
           const schon = da.has(v.produkt.id);
           return html`<div class="karte produkt" key=${v.produkt.id}>
