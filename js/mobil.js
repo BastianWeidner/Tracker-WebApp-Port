@@ -162,7 +162,7 @@ function usePassend(art, w, vm) {
   return [r, () => vm.mobilMischen(schluessel)];
 }
 
-function VorschlagKarte({ titel, r, vm, nein, mischen }) {
+function VorschlagKarte({ titel, r, vm, nein, mischen, hinweis }) {
   const namen = r.eintraege.map((e) => M.uebung(e.uebungId)?.name).filter(Boolean).join(', ');
   return html`
     <div class="karte mobil-vorschlag">
@@ -170,6 +170,7 @@ function VorschlagKarte({ titel, r, vm, nein, mischen }) {
         <strong>${titel}</strong>
         <span>${r.name} · ${anzahl(r.eintraege.length, 'Übung', 'Übungen')} · ${mobilDauer(r)}</span>
         <span class="klein leise zwei-zeilen">${namen}</span>
+        ${hinweis && html`<span class="klein">💡 ${hinweis}</span>`}
       </button>
       <div class="reihe-text">
         <button class="knopf text" onClick=${mischen}>🔀 Mischen</button>
@@ -187,7 +188,8 @@ export function AufwaermenVorschlag({ w, vm }) {
   const key = `auf-${w.id}`;
   if (vm.ui.mobilNein?.[key] || !e.mobilTab || !e.mobilVorschlag) return null;
   if (w.bloecke.some((b) => b.saetze.some((x) => x.erledigt)) || M.aufgewaermt(vm.s.mobil || [], w.start)) return null;
-  return html`<${VorschlagKarte} titel="🔥 Erst aufwärmen?" r=${r} vm=${vm} mischen=${mischen} nein=${() => vm.mobilNein(key)} />`;
+  return html`<${VorschlagKarte} titel="🔥 Erst aufwärmen?" r=${r} vm=${vm} mischen=${mischen}
+    hinweis="Danach 1–2 leichte Sätze der ersten Übung, das wärmt am gezieltesten auf." nein=${() => vm.mobilNein(key)} />`;
 }
 
 /** Nach dem Training (bis 3 Stunden, wenn noch nicht gedehnt): „Jetzt dehnen?“ */

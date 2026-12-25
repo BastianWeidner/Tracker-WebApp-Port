@@ -1212,7 +1212,9 @@ arch("m_katzekuh", "seite", m_katzekuh, dauer=2.4)
 
 
 def m_aufdrehen(x):
-    return _vierfuessler(t=74, k=L(30, -20, x), o2=L(196, 6, x), u2=L(250, 330, x))
+    # Hand bleibt am Hinterkopf (Unterarm fest gebeugt), der Ellbogen dreht von unten über hinten zur Decke.
+    o = L(196, 366, x)
+    return _vierfuessler(t=74, k=L(30, -20, x), o2=o, u2=o - 145)
 
 
 arch("m_aufdrehen", "seite", m_aufdrehen, dauer=1.8)
@@ -1422,10 +1424,15 @@ def m_d_gesaess(x):
 arch("m_d_gesaess", "seite", m_d_gesaess, dauer=3.0)
 
 
+_BEUGE_AUSSEN = (-1, 1)  # Knie nach außen
+
+
 def m_d_schmetterling(x):
     s = L(118, 104, x)
-    return hal("vorn", huefte=(60, 94), t=0, s1=s, w1=-128 + (s - 118) * 0.6, os=0.85, o1=L(170, 158, x), u1=L(150, 196, x),
-               k=L(0, 10, x))
+    # Füße zusammen vorn am Boden (per IK), Knie fallen nach außen; vorher standen die Füße unter dem Boden.
+    fx = L(3.0, 2.0, x)
+    return hal("vorn", huefte=(60, 94), t=0, s1=s, w1=-128, os=0.85, o1=L(170, 158, x), u1=L(150, 196, x),
+               k=L(0, 10, x), bein=[(1, (60 + fx, 98.0), _BEUGE_AUSSEN[0]), (2, (60 - fx, 98.0), _BEUGE_AUSSEN[1])])
 
 
 arch("m_d_schmetterling", "vorn", m_d_schmetterling, dauer=3.0)
@@ -1453,11 +1460,12 @@ arch("m_d_drehung", "seite", m_d_drehung, dauer=3.0)
 
 
 def m_d_kobra(x):
+    # Hände bleiben neben der Brust am Boden (hinter der Schulter), Ellbogen zeigen nach hinten oben und strecken sich
+    # beim Aufrichten etwas. Vorher lagen die Hände vor der Schulter, der Ellbogen knickte nach vorn bzw. in den Boden.
     t = L(90, 48, x)
-    p = hal(t=t, s=270, w=270, f=270, punkt=("H", (50, 98)))
-    g = gelenke("seite", p)
+    g0 = gelenke("seite", hal(t=90, s=270, w=270, f=270, punkt=("H", (50, 98))))
     return hal(t=t, s=270, w=270, f=270, k=L(-6, -30, x), punkt=("H", (50, 98)),
-               arm=[(1, (g["S0"][0] + L(4, 2, x), 102.3), 1), (2, (g["S0"][0] + L(5, 3, x), 102.3), 1)])
+               arm=[(1, (g0["S1"][0] - 6, 102.3), 1), (2, (g0["S1"][0] - 5, 102.3), 1)])
 
 
 arch("m_d_kobra", "seite", m_d_kobra, dauer=3.0)
@@ -1467,8 +1475,8 @@ def m_d_kind(x):
     knie = (64.0, 101.5)
     hu = (L(50, 44, x), L(84, 92, x))
     s = winkel_zu(hu, knie)
-    t = L(70, 106, x)
-    return hal(huefte=hu, t=t, k=L(0, 20, x), s=s, w=270, f=270, os=math.hypot(knie[0] - hu[0], knie[1] - hu[1]) / L_OS,
+    t = L(70, 97, x)
+    return hal(huefte=hu, t=t, k=L(0, 8, x), s=s, w=270, f=270, os=math.hypot(knie[0] - hu[0], knie[1] - hu[1]) / L_OS,
                arm=[(1, (L(96, 104, x), 102.3), -1), (2, (L(97, 105, x), 102.3), -1)])
 
 
@@ -1513,7 +1521,7 @@ arch("m_hollow", "seite", m_hollow, dauer=3.0)
 
 
 def m_birddog(x):
-    return _vierfuessler(t=74, o1=L(180, 86, x), u1=L(180, 86, x), s2=L(180, 268, x), w2=270 - 24 * SIN(180 * x), f2=L(270, 0, x))
+    return _vierfuessler(t=74, o1=L(180, 86, x), u1=L(180, 86, x), s2=L(180, 268, x), w2=270 + 6 * SIN(180 * x), f2=L(270, 0, x))
 
 
 arch("m_birddog", "seite", m_birddog, dauer=2.0)
@@ -1652,9 +1660,12 @@ arch("m_seitschritt_arme", "vorn", m_seitschritt_arme, dauer=1.0, schluessel=13,
 
 def m_knie_ellbogen(x):
     a1, a2 = _wechsel(x)
-    return hal(huefte=(55, 57.3), t=6 * (a1 + a2), k=8 * (a1 + a2),
-               s1=L(180, 82, a1), w1=L(180, 176, a1), f1=L(90, 120, a1), s2=L(180, 82, a2), w2=L(180, 176, a2), f2=L(90, 120, a2),
-               o1=L(325, 150, a2), u1=L(110, 20, a2), o2=L(325, 150, a1), u2=L(110, 20, a1))
+    # Hände bleiben am Hinterkopf: Unterarm immer ~150° gebeugt (u = o - 150), nie überstreckt. Der Ellbogen der
+    # Gegenseite schwenkt nach vorn unten zum gehobenen Knie, der Oberkörper beugt sich etwas mit.
+    o1, o2 = L(40, 150, a2), L(40, 150, a1)
+    return hal(huefte=(55, 57.3), t=18 * (a1 + a2), k=6 * (a1 + a2),
+               s1=L(180, 76, a1), w1=L(180, 176, a1), f1=L(90, 120, a1), s2=L(180, 76, a2), w2=L(180, 176, a2), f2=L(90, 120, a2),
+               o1=o1, u1=o1 - L(150, 135, a2), o2=o2, u2=o2 - L(150, 135, a1))
 
 
 arch("m_knie_ellbogen", "seite", m_knie_ellbogen, dauer=1.1, schluessel=13, zyklisch=True)
@@ -1783,7 +1794,7 @@ arch("m_hund_dyn", "seite", m_hund_dyn, dauer=2.2)
 
 def m_buch(x):
     # Arme weit öffnen und vor der Brust überkreuzen (Brust und oberer Rücken)
-    return hal("vorn", fuss=(1, 66), sym=False, o1=L(92, 128, x), u1=L(92, 244, x), o2=L(-92, -128, x), u2=L(-92, -238, x))
+    return hal("vorn", fuss=(1, 66), sym=False, o1=L(92, 140, x), u1=L(92, 268, x), o2=L(-92, -136, x), u2=L(-92, -262, x))
 
 
 arch("m_buch", "vorn", m_buch, dauer=1.4)
@@ -2020,7 +2031,7 @@ arch("m_d_faden", "seite", m_d_faden, dauer=3.0)
 
 
 def m_d_schulter_innen(x):
-    return hal(fuss=(1, 55), o1=L(196, 212, x), u1=L(300, 345, x), o2=176, u2=176, k=-4)
+    return hal(fuss=(1, 55), o1=L(194, 204, x), u1=L(330, 356, x), o2=176, u2=176, k=-4)
 
 
 arch("m_d_schulter_innen", "seite", m_d_schulter_innen, dauer=3.0)
@@ -2029,7 +2040,8 @@ arch("m_d_schulter_innen", "seite", m_d_schulter_innen, dauer=3.0)
 def m_d_nacken_vor(x):
     k = L(0, 42, x)
     g = gelenke("seite", hal(fuss=(1, 55), k=k))
-    return hal(fuss=(1, 55), k=k, arm=[(1, (g["KOPF"][0] - 3, g["KOPF"][1] - 3), -1), (2, (g["KOPF"][0] - 4, g["KOPF"][1] - 3), -1)])
+    # Hände am Hinterkopf, Ellbogen zeigen nach vorn (beuge 1); mit -1 war der Ellbogen überstreckt und die Hände vor dem Gesicht.
+    return hal(fuss=(1, 55), k=k, arm=[(1, (g["KOPF"][0] - 3, g["KOPF"][1] - 3), 1), (2, (g["KOPF"][0] - 4, g["KOPF"][1] - 3), 1)])
 
 
 arch("m_d_nacken_vor", "seite", m_d_nacken_vor, dauer=3.0)
@@ -2098,7 +2110,7 @@ arch("m_d_brust_hoch", "seite", m_d_brust_hoch, dauer=3.0, szene=[("linie", (40,
 
 
 def m_d_beine_wand(x):
-    return _liegen(h=(54, 97.5), s=L(8, 2, x), w=L(-30, 2, x), f=L(60, 90, x), o=L(-90, -60, x), u=L(-90, -60, x))
+    return _liegen(h=(54, 97.5), s=L(6, 1, x), w=L(-6, 1, x), f=L(70, 90, x), o=L(-90, -60, x), u=L(-90, -60, x))
 
 
 arch("m_d_beine_wand", "seite", m_d_beine_wand, dauer=3.0, szene=[("linie", (66, 30), (66, 104), 3.0, "dunkel")])
@@ -2132,9 +2144,11 @@ def m_stuetz_tippen(x):
     a1, a2 = _wechsel(x)
     g = gelenke("seite", _stuetz_hoch())
     hand = g["S0"][0] + 1.0
-    z1 = (L(hand, g["S0"][0] - 1, a1), L(102.3, g["S0"][1] + 2, a1))
-    z2 = (L(hand + 1, g["S0"][0], a2), L(102.3, g["S0"][1] + 2, a2))
-    return hal(huefte=(50, 81), t=63, s=243, w=243, f=200, arm=[(1, z1, -1 if a1 < 0.5 else 1), (2, z2, -1 if a2 < 0.5 else 1)])
+    # Die Hand tippt vorn an die Brust/Schulter der Gegenseite. Immer dieselbe Knickrichtung (beuge 1 = normale
+    # Ellbogenbeugung); früher wechselte sie mitten in der Bewegung, dadurch drehte sich der Unterarm einmal im Kreis.
+    z1 = (L(hand, g["S0"][0] + 2, a1), L(102.3, g["S0"][1] + 6, a1))
+    z2 = (L(hand + 1, g["S0"][0] + 3, a2), L(102.3, g["S0"][1] + 6, a2))
+    return hal(huefte=(50, 81), t=63, s=243, w=243, f=200, arm=[(1, z1, 1), (2, z2, 1)])
 
 
 arch("m_stuetz_tippen", "seite", m_stuetz_tippen, dauer=1.6, schluessel=13, zyklisch=True)
@@ -2234,7 +2248,7 @@ arch("m_baerenstand", "seite", _baer, dauer=3.0)
 
 
 def m_birddog_ellbogen(x):
-    return _vierfuessler(t=74, k=L(0, 20, x), o1=L(86, 196, x), u1=L(86, 150, x), s2=L(268, 128, x), w2=L(270, 230, x), f2=L(0, 200, x))
+    return _vierfuessler(t=74, k=L(0, 20, x), o1=L(86, 196, x), u1=L(86, 150, x), s2=L(268, 128, x), w2=L(270, 262, x), f2=L(360, 300, x))
 
 
 arch("m_birddog_ellbogen", "seite", m_birddog_ellbogen, dauer=2.0)
@@ -2250,11 +2264,13 @@ arch("m_schwimmer", "seite", m_schwimmer, dauer=1.0, schluessel=13, zyklisch=Tru
 
 
 def m_schneeengel(x):
-    o = L(84, -84, x)
-    return hal(t=80, s=278, w=280, f=300, o=o, u=o, af=0.35 + 0.65 * abs(1 - 2 * x), k=-14, punkt=("H", (50, 98)))
+    # Bauchlage von oben gesehen (wie Y-T-W als Rückansicht): gestreckte Arme knapp über dem Boden von über dem Kopf
+    # seitlich bis zur Hüfte. Vorher Seitenansicht, da schwang der Arm scheinbar zur Decke.
+    o = L(20, 165, x)
+    return hal("hinten", fuss=(1, 66), o1=o, u1=o)
 
 
-arch("m_schneeengel", "seite", m_schneeengel, dauer=2.4, schluessel=9)
+arch("m_schneeengel", "hinten", m_schneeengel, dauer=2.4)
 
 
 def m_band_diagonal(x):
