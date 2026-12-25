@@ -85,6 +85,7 @@ export function planLesen(o) {
   return {
     name: String(o.name || 'Trainingsplan'), erstellt: zahl(o.erstellt, 0), wunsch: wunsch(o.wunsch || {}),
     tage: o.tage.map((t) => ({ name: String(t?.name || ''), wochentag: zahl(t?.wochentag, 1), uebungen: liste(t?.uebungen).map(planUebungLesen) })),
+    entlastungAb: zahl(o.entlastungAb, 0), entlastungNichtJetzt: zahl(o.entlastungNichtJetzt, 0),
   };
 }
 
@@ -365,7 +366,7 @@ export function bauen(wunschRoh, jetzt = Date.now()) {
     return { name: typ.titel + buchstabe, wochentag: tag, uebungen: tagBauen(typ, w, nr + w.variante, fokus, tageMit, woche) };
   });
   const name = `${Ziel[w.ziel].titel} · ${tage.length}× pro Woche` + (w.schwerpunkte.length ? ' · ' + w.schwerpunkte.map((s) => Schwerpunkt[s].titel).join(' + ') : '');
-  return { name, erstellt: jetzt, wunsch: { ...w, wochentage: tage }, tage: planTage };
+  return { name, erstellt: jetzt, wunsch: { ...w, wochentage: tage }, tage: planTage, entlastungAb: 0, entlastungNichtJetzt: 0 };
 }
 
 /** Alternativen für eine Übung im Plan (gleicher Baustein, gleiche Ausstattung), ohne die schon am Tag geplanten. */
@@ -532,16 +533,69 @@ export function vorschlag(p, u, workouts, vor = Infinity) {
 }
 
 /** Training für heute aus einem Plan-Tag, mit Vorschlägen und Vorgabe als Notiz je Übung. */
-export function workoutAusPlan(tag, uebungen, workouts, id, start) {
+export function workoutAusPlan(tag, uebungen, workouts, id, start, entlastung = false) {
   return {
     id, name: tag.name, start, dauerSek: 0, notiz: '', quelle: '',
     bloecke: tag.uebungen.filter((p) => uebungen[p.uebungId]).map((p) => {
-      const v = vorschlag(p, uebungen[p.uebungId], workouts, start);
+      let v = vorschlag(p, uebungen[p.uebungId], workouts, start);
+      if (entlastung) v = Entlastung.anpassen(v, p, uebungen[p.uebungId]);
       const pause = p.pauseSek > 0 ? `, Pause ${Format.dauer(p.pauseSek)}` : '';
-      return { uebungId: p.uebungId, saetze: v.saetze, notiz: `Plan: ${vorgabe(p)}${anstrengung(p) ? `, ${anstrengung(p)}` : ''}${pause}` + (v.hinweis ? `\n${v.hinweis}` : ''), pauseSek: p.pauseSek };
+      const tank = anstrengung(p) && !entlastung ? `, ${anstrengung(p)}` : '';
+      return { uebungId: p.uebungId, saetze: v.saetze, notiz: `Plan${entlastung ? ' (Entlastungswoche)' : ''}: ${vorgabe(p)}${tank}${pause}` + (v.hinweis ? `\n${v.hinweis}` : ''), pauseSek: p.pauseSek };
     }),
   };
 }
+
+// ---------- Entlastungswoche (Port von Entlastung.kt) ----------
+// Stockt die Leistung bei den Grundübungen, schlägt die App eine leichtere Woche vor: gleiche Tage, etwa halbe Sätze,
+// ~10 % weniger Gewicht, 2 Wdh. mehr Reserve (Bell u. a. 2023, Rogerson u. a. 2024, Coleman u. a. 2024).
+export const Entlastung = {
+  TAGE: 7,
+  aktiv: (plan, jetzt) => !!plan && plan.entlastungAb > 0 && jetzt >= plan.entlastungAb && jetzt < plan.entlastungAb + 7 * TAG,
+  letzterTag: (plan) => plan.entlastungAb + 6 * TAG,
+  /** { stockend: [Übung], geprueft, text } oder null (Regeln wie Android). */
+  pruefen(plan, workouts, uebungen, koerper, jetzt) {
+    if (Entlastung.aktiv(plan, jetzt)) return null;
+    if (plan.entlastungAb > 0 && jetzt - plan.entlastungAb < 28 * TAG) return null;
+    if (plan.entlastungNichtJetzt > 0 && jetzt - plan.entlastungNichtJetzt < 14 * TAG) return null;
+    const wochen = new Set(workouts.filter((w) => w.start >= jetzt - 42 * TAG && w.start < jetzt).map((w) => Math.floor((jetzt - 1 - w.start) / (7 * TAG)))).size;
+    if (wochen < 4) return null;
+    const ids = [...new Set(plan.tage.flatMap((t) => t.uebungen).filter((p) => grundSlot(p.slot) && p.minuten === 0 && p.sekunden === 0).map((p) => p.uebungId))];
+    const mitte = jetzt - 21 * TAG, anfang = jetzt - 42 * TAG;
+    let geprueft = 0;
+    const stockend = [];
+    for (const id of ids) {
+      const u = uebungen[id];
+      if (!u || (u.art !== 'GEWICHT' && u.art !== 'KOERPER')) continue;
+      const v = Rechnung.verlauf(id, workouts.filter((w) => w.start >= anfang && w.start < jetzt), u.art, koerper);
+      const neu = v.filter((p) => p.start >= mitte), alt = v.filter((p) => p.start < mitte);
+      if (!neu.length || !alt.length || v.length < 3) continue;
+      geprueft++;
+      const wert = (l) => Math.max(...l.map((p) => p.e1rm));
+      if (wert(neu) <= wert(alt) * 1.005) stockend.push(u);
+    }
+    if (geprueft < 2 || stockend.length * 2 < geprueft) return null;
+    const text = `Bei ${stockend.length} von ${geprueft} Grundübungen geht es seit etwa 3 Wochen nicht weiter (${stockend.slice(0, 3).map((u) => u.name).join(', ')}${stockend.length > 3 ? ' …' : ''}).`;
+    return { stockend, geprueft, text };
+  },
+  /** Vorschlag für die Entlastungswoche: etwa halbe Sätze, ~10 % weniger Gewicht, keine Steigerung. */
+  anpassen(v, p, u) {
+    if (u.art === 'CARDIO' || !v.saetze.length) return v;
+    const n = Math.floor((v.saetze.length + 1) / 2);
+    const st = schritt(u);
+    const saetze = v.saetze.slice(0, n).map((s) => (u.art === 'ZEIT' ? s
+      : s.gewicht > 0 ? { ...s, gewicht: Math.floor(s.gewicht * 0.9 / st) * st, wdh: p.wdhVon > 0 ? p.wdhVon : s.wdh }
+        : { ...s, wdh: p.wdhVon > 0 ? p.wdhVon : s.wdh }));
+    const tank = p.rir >= 0 ? `, noch ~${p.rir + 2} Wdh. im Tank` : '';
+    const last = u.art !== 'ZEIT' && saetze.some((s) => s.gewicht > 0) ? ', ~10 % weniger Gewicht' : '';
+    return { saetze, hinweis: `😮‍💨 Entlastungswoche: ${n} statt ${v.saetze.length} Sätze${last}${tank}`, steigerung: false };
+  },
+  WARUM: [
+    'Wenn es mehrere Wochen nicht weitergeht, fehlt oft Erholung statt Training. Eine leichtere Woche baut Ermüdung ab, danach geht es meist wieder voran.',
+    'Gleiche Trainingstage, aber etwa halb so viele Sätze, rund 10 % weniger Gewicht und 2 Wiederholungen mehr Reserve. Leichter trainieren ist besser als ganz pausieren.',
+    'Quellen: Bell u. a. 2023 (Delphi-Konsens), Rogerson u. a. 2024 (Umfrage unter Kraftsportlern), Coleman u. a. 2024 (PeerJ).',
+  ],
+};
 
 function bestwert(id, art, workouts, koerper, von, bis) {
   const v = Rechnung.verlauf(id, workouts.filter((w) => w.start >= von && w.start < bis), art, koerper);
@@ -636,6 +690,7 @@ export function zusammenfassung(stand, plan, koerper, ms = Date.now()) {
   });
 
   const lob = steig.slice(0, 3).map((x) => `📈 ${x.text}`);
+  if (Entlastung.aktiv(plan, von)) lob.unshift('😮‍💨 Entlastungswoche: heute bewusst leichter, etwa halbe Sätze und weniger Gewicht.');
   if (vier.length) {
     const trend = !davor.length ? '' : vier.length > davor.length ? ` (davor ${davor.length}) – mehr als vorher!` : vier.length === davor.length ? ' – genauso konstant wie davor' : ` (davor ${davor.length})`;
     lob.push(`🗓 Letzte 4 Wochen: ${vier.length} Trainings${trend}`);
