@@ -8,6 +8,7 @@ import { profilGesetzt } from './logik.js';
 import { sicherungSpeichern, dateiLesen, inhaltText, uebernehmen } from './sicherung.js';
 import { FigurBild } from './figuren.js';
 import * as P from './plan-logik.js';
+import * as E from './erklaerung.js';
 import * as Bild from './trainingsbild.js';
 import { schriftenLaden, teilen as bildTeilen, speichern as bildSpeichern } from './teilbild.js';
 import { MobilTab, MobilDetail, MobilLauf, MobilForm, MobilEinstellungen, AufwaermenVorschlag, DehnenVorschlag, mobilAktionen } from './mobil.js';
@@ -356,7 +357,19 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
     },
     planMischen() {
       const p = P.planLesen(standRef.current.plan);
-      if (p) aendern((x) => ({ ...x, plan: P.bauen({ ...p.wunsch, variante: p.wunsch.variante + 1 }) }));
+      if (p) aendern((x) => ({ ...x, plan: { ...P.bauen({ ...p.wunsch, variante: p.wunsch.variante + 1 }), entlastungAb: p.entlastungAb, entlastungNichtJetzt: p.entlastungNichtJetzt } }));
+    },
+    entlastungStarten() {
+      const p = P.planLesen(standRef.current.plan);
+      if (p) aendern((x) => ({ ...x, plan: { ...p, entlastungAb: P.tagBeginn(Date.now()) } }));
+    },
+    entlastungNichtJetzt() {
+      const p = P.planLesen(standRef.current.plan);
+      if (p) aendern((x) => ({ ...x, plan: { ...p, entlastungNichtJetzt: Date.now() } }));
+    },
+    entlastungBeenden() {
+      const p = P.planLesen(standRef.current.plan);
+      if (p) aendern((x) => ({ ...x, plan: { ...p, entlastungAb: Date.now() - P.Entlastung.TAGE * TAG } }));
     },
     planTauschen(tag, i) {
       const p = P.planLesen(standRef.current.plan);
@@ -368,7 +381,8 @@ export function TrainingApp({ zurUebersicht, profilOeffnen }) {
     },
     trainingAusPlan(tag) {
       if (!standRef.current.laufend) {
-        const roh = T.workout(P.workoutAusPlan(tag, uebungen, standRef.current.workouts, neueId(), Date.now()));
+        const jetzt = Date.now();
+        const roh = T.workout(P.workoutAusPlan(tag, uebungen, standRef.current.workouts, neueId(), jetzt, P.Entlastung.aktiv(P.planLesen(standRef.current.plan), jetzt)));
         const w = { ...roh, bloecke: roh.bloecke.map((b) => ({ ...b, saetze: T.seitenVorbelegen(uebungen[b.uebungId], b.saetze, standRef.current.workouts) })) };
         aendern((x) => ({ ...x, laufend: w }));
         dauerhaftBitten();
@@ -930,6 +944,21 @@ const METRIKEN = {
 const metriken = (art) => ({ GEWICHT: ['E1RM', 'GEWICHT', 'VOLUMEN', 'WDH'], KOERPER: ['WDH', 'E1RM', 'GEWICHT', 'VOLUMEN'], ZEIT: ['ZEIT', 'GEWICHT'], CARDIO: ['STRECKE', 'ZEIT'] }[art]);
 const metrikText = (m, w) => (m === 'WDH' ? `${Format.zahl(w, 0)} Wdh.` : m === 'ZEIT' ? Format.dauer(Math.round(w)) : m === 'STRECKE' ? Format.strecke(w) : Format.kg(w));
 
+/** Erklärung und Motivation in der Übungsansicht (aufklappbar): Ablauf, wozu, warum im Plan so dosiert, Fortschritt. */
+function UebungErklaerung({ u, vm }) {
+  const i = useMemo(() => E.fuer(u, vm.plan, vm.s.workouts, vm.koerper), [u, vm.plan, vm.s.workouts, vm.koerper]);
+  const teil = (titel, zeilen, nummern) => zeilen.length > 0 && html`<p class="klein stark-farbe">${titel}</p>
+    ${zeilen.map((z, k) => html`<p class="klein" key=${titel + k}>${nummern ? `${k + 1}. ` : ''}${z}</p>`)}`;
+  return html`<details class="karte tplan-warum">
+    <summary><strong>💡 So geht's und wozu</strong>
+      ${i.kurz && html`<br /><span class="klein">${i.kurz}</span>`}
+      ${i.motivation.map((m, k) => html`<br key=${'b' + k} /><span class="klein stark-farbe" key=${'m' + k}>${m}</span>`)}</summary>
+    ${teil("So geht's", i.ablauf, true)}
+    ${teil('Wozu', i.wozu)}
+    ${teil('In deinem Plan', i.imPlan)}
+  </details>`;
+}
+
 function UebungDetail({ vm, id }) {
   const u = vm.uebungen[id] || T.uebung({ id, name: 'Unbekannte Übung' });
   const verlauf = useMemo(() => Rechnung.verlauf(id, vm.s.workouts, u.art, vm.koerper), [vm.s.workouts, id, vm.koerper, u.art]);
@@ -948,6 +977,7 @@ function UebungDetail({ vm, id }) {
         <div class="figur-legende klein"><span><i class="punkt p"></i>Hauptmuskel</span><span><i class="punkt s"></i>arbeitet mit</span></div>
       </div>
       <${MuskelAngaben} u=${u} />
+      <${UebungErklaerung} u=${u} vm=${vm} />
       ${!verlauf.length ? html`<${Leer}>Noch nicht trainiert.<//>` : html`
         <div class="chips scroll">${ms.map((m) => html`<${Chip} an=${metrik === m} onClick=${() => setMetrik(m)}>${METRIKEN[m].titel}<//>`)}</div>
         <div class="chips">${[[90, '3 Monate'], [365, '1 Jahr'], [0, 'Alles']].map(([t, n]) => html`<${Chip} an=${tage === t} onClick=${() => setTage(t)}>${n}<//>`)}</div>
@@ -1356,11 +1386,26 @@ function PlanKarte({ vm }) {
     const schon = s.workouts.some((w) => w.start >= heute);
     const z = n && n.tagMs === heute ? P.zusammenfassung(s, plan, koerper, ui.jetzt) : null;
     const steig = n ? P.steigerungen(n.tag.uebungen.map((p) => p.uebungId), s, koerper, ui.jetzt) : [];
-    return { n, schon, z, steig, danach: P.naechster(plan, P.tagBeginn(ui.jetzt, 1)) };
+    const befund = P.Entlastung.pruefen(plan, s.workouts, vm.uebungen, koerper, ui.jetzt);
+    return { n, schon, z, steig, befund, danach: P.naechster(plan, P.tagBeginn(ui.jetzt, 1)) };
   }, [plan, s.workouts, tagNr, koerper]);
+  const [warum, setWarum] = useState(false);
   const [offen, setOffen] = useState(false);
   if (!plan) return html`<${Knopf} art="umriss" onClick=${() => vm.oeffnen({ typ: 'planFragen' })}>📋 Bau mir einen Trainingsplan<//>`;
-  const { n, schon, z, steig, danach } = daten;
+  const { n, schon, z, steig, danach, befund } = daten;
+  const entlastet = P.Entlastung.aktiv(plan, ui.jetzt);
+  const entlastung = entlastet ? html`<div class="tplan-entlastung">
+      <strong>😮‍💨 Entlastungswoche bis ${P.WOCHENTAGE_LANG[P.wochentag(P.Entlastung.letzterTag(plan)) - 1]}</strong>
+      <p class="klein">Etwa halbe Sätze, rund 10 % weniger Gewicht, 2 Wdh. mehr Reserve. Die Trainings aus dem Plan sind schon angepasst.</p>
+      <button class="knopf text" onClick=${() => vm.entlastungBeenden()}>Vorzeitig beenden</button></div>`
+    : befund ? html`<div class="tplan-entlastung">
+      <strong>😮‍💨 Zeit für eine leichtere Woche?</strong>
+      <p class="klein">${befund.text}</p>
+      ${warum ? P.Entlastung.WARUM.map((t) => html`<p class="klein" key=${t}>${t}</p>`) : html`<button class="knopf text" onClick=${() => setWarum(true)}>Warum?</button>`}
+      <div class="reihe">
+        <${Knopf} art="umriss" klasse="flach" onClick=${() => vm.entlastungStarten()}>Ab heute leichter<//>
+        <button class="knopf text" onClick=${() => vm.entlastungNichtJetzt()}>Nicht jetzt</button>
+      </div></div>` : null;
   if (!n) return html`<button class="karte tplan-karte" onClick=${() => vm.oeffnen({ typ: 'plan' })}><strong>📋 ${plan.name}</strong><span class="klein">Keine Trainingstage im Plan.</span></button>`;
   const istHeute = n.tagMs === heute;
   const wt = (ms) => P.wochentag(ms) - 1;
@@ -1379,6 +1424,7 @@ function PlanKarte({ vm }) {
       ${(offen ? lob : lob.slice(0, 2)).map((l) => html`<p class="klein">${l}</p>`)}
       ${z && offen && html`<ul class="klein tplan-liste">${z.zeilen.map((x) => html`<li>${x}</li>`)}</ul><p class="klein leise">${z.spruch}</p>`}
       ${z && html`<button class="knopf text" onClick=${() => setOffen(!offen)}>${offen ? 'Weniger' : 'Mehr zur Steigerung und Übungen'}</button>`}
+      ${entlastung}
       ${!s.laufend && !(istHeute && schon) && html`<${Knopf} onClick=${() => vm.trainingAusPlan(n.tag)}>${istHeute ? '▶ Heutiges Training starten' : `▶ ${n.tag.name} jetzt starten`}<//>`}
     </div>`;
 }
@@ -1398,7 +1444,7 @@ function PlanFragen({ vm }) {
   return html`
     <${Page} titel="Trainingsplan bauen" zurueck=${() => history.back()}
       unten=${html`<${Knopf} deaktiviert=${!fertig} onClick=${() => (vm.plan ? setErsetzen(true) : bauen())}>Plan bauen<//>`}>
-      <p>Ein paar Fragen, dann stellt die App dir einen Wochenplan aus dem Übungskatalog zusammen. Übungen kannst du danach tauschen, die Gewichte schlägt sie aus deinen Trainings vor.</p>
+      <p>Ein paar Fragen, dann stellt die App dir einen Wochenplan aus dem Übungskatalog zusammen: so viele Sätze pro Muskel wie sinnvoll, nicht so viele wie in die Zeit passen. Übungen kannst du danach tauschen, die Gewichte schlägt sie aus deinen Trainings vor.</p>
       <${Abschnitt} titel="Wie oft pro Woche?">
         <div class="chips">${[1, 2, 3, 4, 5, 6].map((n) => html`<${Chip} an=${tage.length === n} onClick=${() => setTage(P.standardTage(n))}>${n}×<//>`)}</div>
         <p class="klein">An welchen Tagen?</p>
@@ -1414,12 +1460,13 @@ function PlanFragen({ vm }) {
           <span class="klein leise">${P.Ziel[z].beschreibung}</span></div>`)}
       <//>
       <${Abschnitt} titel="Schwerpunkt (freiwillig)">
-        <p class="klein">Bis zu zwei. Bekommt eine Extra-Übung und einen Satz mehr.</p>
+        <p class="klein">Bis zu zwei. Bekommt ein höheres Wochenziel an Sätzen und einen Satz mehr je Übung.</p>
         <div class="chips">${P.SCHWERPUNKTE.map((sp) => html`<${Chip} an=${schwer.includes(sp)}
           onClick=${() => setSchwer(schwer.includes(sp) ? schwer.filter((x) => x !== sp) : [...schwer, sp].slice(-2))}>${P.Schwerpunkt[sp].titel}<//>`)}</div>
       <//>
-      <${Abschnitt} titel="Wie lange pro Training?">
+      <${Abschnitt} titel="Wie lange höchstens pro Training?">
         <div class="chips">${[30, 45, 60, 75, 90].map((m) => html`<${Chip} an=${minuten === m} onClick=${() => setMinuten(m)}>${m} min<//>`)}</div>
+        <p class="klein">Eine Obergrenze: Reichen die Sätze schon früher, bleibt der Plan kürzer.</p>
       <//>
       <${Abschnitt} titel="Wo trainierst du?">
         ${P.AUSSTATTUNGEN.map((a) => html`<div class="tplan-wahl" key=${a}>
@@ -1436,6 +1483,25 @@ function PlanFragen({ vm }) {
       jaText="Neu bauen" ja=${() => { setErsetzen(false); bauen(); }} nein=${() => setErsetzen(false)} />`}`;
 }
 
+const satzText = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1).replace('.', ','));
+
+/** „Warum sieht der Plan so aus?“: Sätze je Muskel und Woche mit Ziel, Begründung und Quellen (aufklappbar). */
+function PlanWarum({ plan }) {
+  const zeilen = useMemo(() => P.muskelZeilen(plan), [plan]);
+  const gruende = useMemo(() => P.begruendung(plan), [plan]);
+  return html`<details class="karte tplan-warum">
+    <summary><strong>🔬 Warum sieht der Plan so aus?</strong><br /><span class="klein">${gruende[0]}</span></summary>
+    <p class="klein stark-farbe">Sätze pro Woche je Muskel</p>
+    ${zeilen.map((z) => html`<div class="reihe-text" key=${z.muskel}>
+      <span class="klein">${Muskel[z.muskel].titel}</span>
+      <span class=${'klein' + (z.saetze < z.ziel * 0.75 ? ' tplan-wenig' : z.saetze > z.bis ? ' leise' : '')}>${satzText(z.saetze)} · Ziel ${satzText(z.ziel)}, sinnvoll bis ${satzText(z.bis)}</span>
+    </div>`)}
+    ${gruende.slice(1).map((g, i) => html`<p class="klein" key=${i}>${g}</p>`)}
+    <p class="klein stark-farbe">Quellen</p>
+    ${P.QUELLEN.map((q) => html`<p class="klein leise" key=${q}>• ${q}</p>`)}
+  </details>`;
+}
+
 function PlanAnsicht({ vm }) {
   const plan = vm.plan;
   const [loeschen, setLoeschen] = useState(false);
@@ -1444,7 +1510,8 @@ function PlanAnsicht({ vm }) {
     <${Page} titel="Trainingsplan" zurueck=${() => history.back()}
       aktionen=${html`<button class="knopf text" onClick=${() => vm.oeffnen({ typ: 'planFragen' })}>Ändern</button>`}>
       <h2 class="zwischen">${plan.name}</h2>
-      <${Klein} leise>${plan.wunsch.minuten} min · ${P.Ausstattung[plan.wunsch.ausstattung].titel}${plan.wunsch.vorlieben?.length ? ', am liebsten ' + plan.wunsch.vorlieben.map((v) => P.Vorliebe[v].titel).join(', ') : ''}. Gewichte: Schaffst du in allen Sätzen das obere Ende der Wiederholungen, schlägt die App beim nächsten Mal mehr Gewicht vor. Die Morgen-Erinnerung gibt es in der Android-App; hier steht die Zusammenfassung oben im Tab Training.<//>
+      <${Klein} leise>${plan.wunsch.minuten} min · ${P.Ausstattung[plan.wunsch.ausstattung].titel}${plan.wunsch.vorlieben?.length ? ', am liebsten ' + plan.wunsch.vorlieben.map((v) => P.Vorliebe[v].titel).join(', ') : ''}. Bewusst statt mehr: so viele Sätze wie sinnvoll, nicht so viele wie in die Zeit passen. Die Morgen-Erinnerung gibt es in der Android-App; hier steht die Zusammenfassung oben im Tab Training.<//>
+      <${PlanWarum} plan=${plan} />
       ${plan.tage.map((t, i) => html`
         <section class=${'karte' + (t.wochentag === heute ? ' laeuft' : '')} key=${i + '-' + t.wochentag}>
           <div class="reihe-text"><span class="klein stark-farbe">${P.WOCHENTAGE_LANG[t.wochentag - 1]}${t.wochentag === heute ? ' · heute' : ''}</span><span class="klein">ca. ${P.dauerMinuten(t)} min</span></div>
@@ -1457,6 +1524,7 @@ function PlanAnsicht({ vm }) {
               <button class="zeile-text" onClick=${() => vm.oeffnen({ typ: 'uebung', id: u.id })}>
                 <span>${u.name}</span>
                 <span class="klein leise">${P.vorgabe(p)}${p.pauseSek > 0 ? ` · Pause ${Format.dauer(p.pauseSek)}` : ''}</span>
+                ${P.anstrengung(p) && html`<span class="klein leise">💪 ${P.anstrengung(p)}</span>`}
               </button>
               <button class="knopf text" aria-label="Übung tauschen" onClick=${() => vm.planTauschen(i, j)}>↻</button>
             </div>`;

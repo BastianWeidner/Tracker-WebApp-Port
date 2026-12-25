@@ -13,7 +13,7 @@ import { layoutZeichnen } from './teilbild-layouts.js';
 import { profilKurz } from './profil.js';
 import { html, Page, Abschnitt, Hinweis, Klein, Leer, Knopf, Balken, Eingabe, ZahlFeld, Auswahl, Schalter, Zaehler, Chips, Chip, Dialog } from './teile.js';
 
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 
 // ---------- Zeit ----------
 

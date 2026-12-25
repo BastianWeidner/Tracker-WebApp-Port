@@ -28,11 +28,14 @@ ok('jede Kombination ergibt einen gültigen Plan', () => {
 ok('gleiche Pläne wie die Android-App', () => {
   const ref = JSON.parse(readFileSync(new URL('./daten/plan-referenz.json', import.meta.url), 'utf8'));
   assert.ok(ref.length > 100);
-  for (const { wunsch, plan } of ref) {
+  for (const { wunsch, plan, saetze, begruendung } of ref) {
     const p = P.bauen(wunsch, 0);
     assert.equal(p.name, plan.name);
-    assert.deepEqual(p.tage.map((t) => [t.name, t.wochentag, t.uebungen.map((u) => [u.uebungId, u.saetze, u.wdhVon, u.wdhBis, u.pauseSek, u.sekunden, u.minuten, u.slot])]),
-      plan.tage.map((t) => [t.name, t.wochentag, (t.uebungen || []).map((u) => [u.uebungId, u.saetze ?? 3, u.wdhVon ?? 8, u.wdhBis ?? 12, u.pauseSek ?? 90, u.sekunden ?? 0, u.minuten ?? 0, u.slot ?? ''])]), JSON.stringify(wunsch));
+    assert.deepEqual(p.tage.map((t) => [t.name, t.wochentag, t.uebungen.map((u) => [u.uebungId, u.saetze, u.wdhVon, u.wdhBis, u.pauseSek, u.sekunden, u.minuten, u.slot, u.rir])]),
+      plan.tage.map((t) => [t.name, t.wochentag, (t.uebungen || []).map((u) => [u.uebungId, u.saetze ?? 3, u.wdhVon ?? 8, u.wdhBis ?? 12, u.pauseSek ?? 90, u.sekunden ?? 0, u.minuten ?? 0, u.slot ?? '', u.rir ?? -1])]), JSON.stringify(wunsch));
+    // Sätze je Muskel und die Begründung „Warum so?“ wortgleich
+    assert.deepEqual(P.wochenSaetze(p), saetze, JSON.stringify(wunsch));
+    assert.deepEqual(P.begruendung(p), begruendung, JSON.stringify(wunsch));
   }
 });
 
@@ -125,3 +128,39 @@ ok('Training aus Plan-Tag mit Vorgabe', () => {
   assert.deepEqual(T.workout(w).bloecke.map((b) => b.pauseSek), p.tage[0].uebungen.map((u) => u.pauseSek));
   assert.ok(w.bloecke.every((b) => b.saetze.every((s) => !s.erledigt)));
 });
+
+ok('bewusst statt mehr: Zeit ist Obergrenze, Wochenziel je Muskel', () => {
+  const saetze = (p) => p.tage.flatMap((t) => t.uebungen).filter((u) => u.minuten === 0).reduce((a, u) => a + u.saetze, 0);
+  for (const ziel of ['MUSKELAUFBAU', 'KRAFT', 'FIT']) {
+    const kurz = P.bauen({ wochentage: [1, 2, 4, 5], ziel, minuten: 60 });
+    const lang = P.bauen({ wochentage: [1, 2, 4, 5], ziel, minuten: 90 });
+    assert.ok(saetze(lang) <= saetze(kurz) + 6, ziel);
+    assert.ok(lang.tage.every((t) => P.dauerMinuten(t) < 90), ziel);
+  }
+  for (const ziel of ['MUSKELAUFBAU', 'KRAFT', 'FIT']) for (let n = 3; n <= 6; n++) {
+    const p = P.bauen({ wochentage: P.standardTage(n), ziel, minuten: 90 });
+    for (const m of P.muskelZeilen(p)) {
+      assert.ok(m.saetze >= m.ziel * 0.6, `${ziel} ${n} ${m.muskel} ${m.saetze}`);
+      assert.ok(m.saetze <= m.bis * (m.muskel === 'SCHULTERN' ? 2 : 1.6) + 1, `${ziel} ${n} ${m.muskel} ${m.saetze}`);
+    }
+  }
+});
+
+ok('Anstrengung, Pausen und Begründung', () => {
+  const p = P.bauen({ wochentage: [1, 3, 5], ziel: 'MUSKELAUFBAU' }, 0);
+  for (const u of p.tage.flatMap((t) => t.uebungen)) {
+    if (u.minuten > 0 || u.sekunden > 0) assert.equal(P.anstrengung(u), '');
+    else { assert.ok(u.rir >= 1 && u.rir <= 3, u.uebungId); assert.ok(u.pauseSek >= 90, u.uebungId); }
+  }
+  assert.equal(P.anstrengung(p.tage[0].uebungen[0]), 'noch ~2 Wdh. im Tank');
+  const w = P.workoutAusPlan(p.tage[0], katalogNachId, [], 'id', 0);
+  assert.ok(w.bloecke[0].notiz.includes('im Tank') && w.bloecke[0].notiz.includes('noch ~2 gingen'), w.bloecke[0].notiz);
+  // alte Pläne ohne Reserve
+  const alt = P.planLesen({ name: 'x', tage: [{ name: 'A', wochentag: 1, uebungen: [{ uebungId: 'bankdruecken-lh' }] }] });
+  assert.equal(alt.tage[0].uebungen[0].rir, -1);
+  assert.equal(P.anstrengung(alt.tage[0].uebungen[0]), '');
+  assert.ok(P.begruendung(P.bauen({ wochentage: [3], ziel: 'FIT' })).some((z) => z.includes('Einmal pro Woche')));
+  assert.ok(P.begruendung(P.bauen({ wochentage: [1, 4, 7], ziel: 'FIT' })).some((z) => z.includes('Ruhetag')));
+  assert.ok(P.begruendung(P.bauen({ wochentage: [1, 3, 5], ziel: 'FIT' })).every((z) => !z.includes('Ruhetag')));
+});
+
