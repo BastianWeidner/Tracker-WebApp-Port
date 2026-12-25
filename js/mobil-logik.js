@@ -141,7 +141,7 @@ export const kontextVoll = (k = {}) => ({
 /** Übungen je Aufwärm-Phase (Puls, Gelenke, Aktivieren) nach Ziel. */
 export function phasen(k) {
   if (k.cardio) return [2, 4, 1];
-  if (k.ziel === 'KRAFT' || k.ziel === 'MUSKELAUFBAU') return [1, 3, 3];
+  if (k.ziel === 'KRAFT' || k.ziel === 'MUSKELAUFBAU') return [1, 2, 2]; // kurz und gezielt, danach Aufwärmsätze (wie Android, Korrektur 2026-12-25)
   if (k.ziel === 'AUSDAUER' || k.ziel === 'ABNEHMEN') return [3, 3, 1];
   return [2, 3, 2];
 }
