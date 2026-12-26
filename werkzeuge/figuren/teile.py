@@ -120,6 +120,13 @@ seilspringen WG | WS
 katana TL TS |
 rotatoren RO | SH TM
 schwimmen LA SV | TL BM BG RO
+umgrudern LA TM | BI SH UB
+stuetz TS TL SV | BU BG
+lsitz BG | TS SV QU
+laufband QU | WG WS BB GG
+gehen QU | GG WG WS BB
+treppe QU GG | WG WS BB
+armergometer SV SH | BI TS LA BM
 """
 ZUORDNUNG = {}
 for z in Z.strip().splitlines():

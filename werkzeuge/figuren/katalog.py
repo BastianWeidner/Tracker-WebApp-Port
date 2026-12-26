@@ -1,7 +1,7 @@
 import re
 SRC='/mnt/project-files/dach-app/features/krafttraining/logic/src/main/kotlin/de/dachapp/krafttraining/logic/Katalog.kt'
-GER={'L':'LH','K':'KH','C':'KABEL','M':'MASCHINE','S':'SMITH','E':'EZ','KB':'KB','B':'BAND','KG':'KOERPER','null':None}
-KURZ={'LH':'lh','KH':'kh','KABEL':'kabel','MASCHINE':'ma','SMITH':'smith','EZ':'ez','KB':'kb','BAND':'band','KOERPER':'kg',None:''}
+GER={'L':'LH','K':'KH','C':'KABEL','M':'MASCHINE','S':'SMITH','E':'EZ','KB':'KB','B':'BAND','KG':'KOERPER','R':'RINGE','null':None}
+KURZ={'LH':'lh','KH':'kh','KABEL':'kabel','MASCHINE':'ma','SMITH':'smith','EZ':'ez','KB':'kb','BAND':'band','KOERPER':'kg','RINGE':'ringe',None:''}
 def lade():
     out={}
     for m in re.finditer(r'Bewegung\("(\w+)", "([^"]+)", listOf\([^)]*\), listOf\(([^)]*)\)(?:, (?:listOf\(([^)]*)\)|emptyList\(\)))?(?:, listOf\(([^)]*)\))?',open(SRC).read()):

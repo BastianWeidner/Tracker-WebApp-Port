@@ -608,7 +608,7 @@
   ]
  },
  "laufen": {
-  "kurz": "Laufen draußen oder auf dem Laufband.",
+  "kurz": "Laufen draußen. Für das Laufband gibt es eine eigene Übung.",
   "ablauf": [
    "Aufrecht, Blick nach vorn.",
    "Kurze, lockere Schritte, Fuß landet unter dem Körper.",
@@ -687,6 +687,134 @@
    "Aufrecht hinsetzen, Rücken ans Polster, Griffe seitlich auf Brusthöhe fassen.",
    "Griffe nach unten drücken, bis die Arme neben der Hüfte gestreckt sind. Ellbogen bleiben eng am Körper.",
    "Langsam zurück, bis die Hände wieder auf Brusthöhe sind; Schultern bleiben unten."
+  ]
+ },
+ "laufband": {
+  "kurz": "Laufen oder zügiges Gehen auf dem Laufband, Tempo und Steigung stellst du am Gerät ein.",
+  "ablauf": [
+   "Aufrecht in der Mitte des Bandes, nicht zu nah an der Konsole.",
+   "Lockere Schritte, Fuß landet unter dem Körper, Arme schwingen mit.",
+   "Möglichst nicht an den Griffen festhalten, sonst trägt das Gerät mit. Strecke und Zeit von der Anzeige übernehmen."
+  ]
+ },
+ "gehen": {
+  "kurz": "Zügiges Gehen, draußen oder auf dem Laufband mit Steigung, schont die Gelenke.",
+  "ablauf": [
+   "Aufrecht, Blick nach vorn, Schultern locker.",
+   "Ferse setzt zuerst auf, über den ganzen Fuß abrollen.",
+   "Arme schwingen gegengleich mit. Mit Steigung nicht an den Griffen festhalten."
+  ]
+ },
+ "treppe": {
+  "kurz": "Treppensteiger oder Stepper: Steigen gegen das eigene Gewicht, fordert Oberschenkel und Gesäß.",
+  "ablauf": [
+   "Aufrecht stehen, Hände nur leicht an den Griffen.",
+   "Ganzen Fuß auf die Stufe setzen und über die Ferse hochdrücken.",
+   "Gleichmäßiges Tempo, nicht auf die Griffe stützen."
+  ]
+ },
+ "armergometer": {
+  "kurz": "Kurbeln mit den Armen im Sitzen, Ausdauer für den Oberkörper und gut, wenn die Beine Pause brauchen.",
+  "ablauf": [
+   "Sitz so einstellen, dass die Kurbelachse etwa auf Schulterhöhe liegt.",
+   "Griffe locker halten, Arme kreisen vor dem Körper.",
+   "Rücken aufrecht, Tempo gleichmäßig halten."
+  ]
+ },
+ "umgrudern": {
+  "kurz": "Rudern im Schräghang unter einer Stange oder an Ringen, Körpergewicht-Übung für den oberen Rücken.",
+  "ablauf": [
+   "Unter Stange oder Ringe legen, Griff schulterbreit, Fersen am Boden, Körper gerade.",
+   "Brust zu den Händen ziehen, Schulterblätter zusammen, Ellbogen nah am Körper.",
+   "Kontrolliert ablassen. Je flacher der Körper, desto schwerer."
+  ]
+ },
+ "stuetz": {
+  "kurz": "Stütz mit gestreckten Armen halten, an den Ringen oder am Barren. Grundlage für Dips und L-Sitz.",
+  "ablauf": [
+   "Arme gestreckt, Schultern weg von den Ohren nach unten drücken.",
+   "Ringe dicht am Körper halten, Handgelenke gerade.",
+   "Körper ruhig und gespannt halten, ruhig weiteratmen."
+  ]
+ },
+ "lsitz": {
+  "kurz": "Im Stütz die gestreckten Beine waagerecht nach vorn halten, an Ringen, Barren oder Griffen am Boden.",
+  "ablauf": [
+   "Im Stütz, Arme gestreckt, Schultern nach unten drücken.",
+   "Gestreckte Beine bis auf Hüfthöhe heben, Zehen zeigen nach vorn.",
+   "Halten. Leichter: Knie angezogen oder ein Bein gestreckt."
+  ]
+ },
+ "dips-ringe": {
+  "kurz": "Dips an den Ringen: Die Ringe wackeln, darum arbeiten Brust, Trizeps und Schulterstabilisatoren mehr als am Barren.",
+  "ablauf": [
+   "Im Stütz, Arme gestreckt, Ringe dicht am Körper.",
+   "Absenken, bis die Oberarme etwa waagerecht sind, Ringe bleiben eng.",
+   "Hochdrücken bis zum gestreckten Arm, oben die Ringe leicht nach außen drehen."
+  ]
+ },
+ "liegestuetz-ringe": {
+  "kurz": "Liegestütz mit den Händen in den Ringen knapp über dem Boden, deutlich wackliger und dadurch schwerer.",
+  "ablauf": [
+   "Ringe knapp über dem Boden, Hände darin, Körper gerade wie ein Brett.",
+   "Absenken, die Ringe bleiben unter den Schultern und dicht am Körper.",
+   "Hochdrücken und oben die Ringe leicht nach außen drehen."
+  ]
+ },
+ "klimmzug-ringe": {
+  "kurz": "Klimmzug an den Ringen: Die Hände dürfen sich mitdrehen, das schont Ellbogen und Schultern.",
+  "ablauf": [
+   "An den Ringen hängen, Arme gestreckt, Körper ruhig.",
+   "Hochziehen, bis das Kinn über den Ringen ist, Hände drehen sich dabei mit.",
+   "Langsam ablassen."
+  ]
+ },
+ "chinup-ringe": {
+  "kurz": "Klimmzug an den Ringen mit Handflächen zu dir, der Bizeps arbeitet stärker mit.",
+  "ablauf": [
+   "An den Ringen hängen, Handflächen zeigen zu dir.",
+   "Hochziehen, bis das Kinn über den Ringen ist.",
+   "Langsam ablassen."
+  ]
+ },
+ "fliegende-ringe": {
+  "kurz": "Fliegende an den Ringen aus dem Liegestütz, sehr fordernd für Brust und vordere Schulter.",
+  "ablauf": [
+   "Ringe auf Hüft- bis Kniehöhe, Hände darin, Körper gerade, Arme fast gestreckt.",
+   "Arme langsam seitlich öffnen, der Körper sinkt zwischen die Ringe.",
+   "Mit der Brust die Arme wieder zusammenführen. Je steiler du stehst, desto leichter."
+  ]
+ },
+ "bizepscurl-ringe": {
+  "kurz": "Bizepscurl an den Ringen in Rücklage, mit dem Körpergewicht als Last.",
+  "ablauf": [
+   "Ringe greifen, Handflächen nach oben, Körper gerade in Rücklage.",
+   "Nur die Ellbogen beugen und die Hände zur Stirn ziehen, Oberarme bleiben vorn.",
+   "Langsam strecken. Je flacher du stehst, desto schwerer."
+  ]
+ },
+ "trizepsueberkopf-ringe": {
+  "kurz": "Trizepsstrecken an den Ringen: vorgeneigt mit den Armen über Kopf, die Stirn sinkt zu den Händen.",
+  "ablauf": [
+   "Ringe vor dem Körper greifen, Körper gerade nach vorn geneigt, Arme gestreckt.",
+   "Ellbogen beugen, bis die Hände an der Stirn sind, Ellbogen zeigen nach vorn.",
+   "Arme strecken und zurück in die Schräglage. Je flacher, desto schwerer."
+  ]
+ },
+ "beinheben-ringe": {
+  "kurz": "Im Hang an den Ringen die Beine anheben, für den unteren Bauch und die Hüftbeuger.",
+  "ablauf": [
+   "An den Ringen hängen, Arme gestreckt, Körper ruhig.",
+   "Beine oder Knie mindestens bis auf Hüfthöhe heben.",
+   "Langsam senken, ohne zu schwingen."
+  ]
+ },
+ "abroller-ringe": {
+  "kurz": "Fallout an den Ringen: aus dem Knien oder Stand nach vorn lehnen und die Ringe weit nach vorn schieben.",
+  "ablauf": [
+   "Ringe auf Hüfthöhe, kniend oder stehend, Arme gestreckt.",
+   "Körper gerade nach vorn kippen und die Arme über Kopf schieben, Bauch fest.",
+   "Mit Bauchspannung zurück in die Ausgangslage."
   ]
  }
 }

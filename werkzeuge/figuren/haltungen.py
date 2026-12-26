@@ -2,7 +2,7 @@
 Daraus werden je Bewegung 5 Schlüsselbilder abgetastet; die Apps interpolieren linear dazwischen und spielen hin und her.
 """
 import math
-from modell import P, IX, gelenke, d, L_OA, L_UA, L_HAND, L_OS, L_US
+from modell import P, IX, gelenke, d, add, L_OA, L_UA, L_HAND, L_OS, L_US
 
 BODEN = 102.3          # Knöchelhöhe Seitenansicht (Fuß steht auf y = 104)
 BODEN_V = 98.5         # Knöchelhöhe Vorder-/Rückansicht
@@ -991,6 +991,207 @@ def schwimmen(x):
 arch("schwimmen", "seite", schwimmen, dauer=0.8, schluessel=17, zyklisch=True, szene=[("linie", (-10, 70), (130, 70), 1.2)])
 
 
+# ================= Ringe und Cardio im Studio (Wunsch Bastian 2026-12-26) =================
+# Ringe: Gurt von oben (Anker, sonst senkrecht über der Hand), Ring um die Hand (Last-Art "RINGE").
+_BARREN = [("linie", (46, 46), (74, 46), 2.4, "dunkel"), ("linie", (70, 46), (70, 104), 2.2)]
+arch("dips_ringe", "seite", dips, punkte=H2, art="RINGE")
+
+
+def stuetz(x):
+    # Stütz oben halten, nur leichtes Nachspannen
+    return dips(L(0, 0.07, x))
+
+
+arch("stuetz_ringe", "seite", stuetz, punkte=H2, art="RINGE", dauer=3.6)
+arch("stuetz", "seite", stuetz, szene=_BARREN, dauer=3.6)
+
+
+def _gerade(n, fix):
+    # Körper als gerade Linie, Neigung n über dem Boden, Kopf links; fix = (Gelenk, Punkt)
+    return dict(t=-90 + n, s=90 + n, w=90 + n, punkt=fix)
+
+
+def liegestuetz_ringe(x):
+    # Hände in den Ringen knapp über dem Boden, dadurch etwas steiler als am Boden
+    n = L(25, 13, x)
+    b = _gerade(n, ("T1", (104, 103.5)))
+    sx = gelenke("seite", hal(f=170, **b))["S0"][0]
+    return hal(f=170, **b, arm=[(1, (sx + 1, 95), -1), (2, (sx + 2, 95), -1)])
+
+
+arch("liegestuetz_ringe", "seite", liegestuetz_ringe, punkte=H2, art="RINGE")
+
+
+def ringfly(x):
+    # Fliegende aus dem Liegestütz: Arme bleiben gestreckt und öffnen zur Seite (von der Seite verkürzt), Körper sinkt
+    hand_y = 95.0
+    def schulter(n):
+        return gelenke("seite", hal(f=170, **_gerade(n, ("T1", (104, 103.5)))))["S0"]
+    lo, hi = 5.0, 60.0
+    for _ in range(40):  # Startneigung: gestreckte Arme reichen genau bis zu den Ringen
+        mid = (lo + hi) / 2
+        if schulter(mid)[1] + 33 > hand_y:
+            lo = mid
+        else:
+            hi = mid
+    n0 = (lo + hi) / 2
+    n = L(n0, n0 - 13, x)
+    af = max(0.3, min(1.0, (hand_y - schulter(n)[1]) / 33))
+    return hal(f=170, **_gerade(n, ("T1", (104, 103.5))), o=182, u=182, af=af)
+
+
+arch("ringfly", "seite", ringfly, punkte=H2, art="RINGE")
+
+
+def klimmzug_ringe(id, ansicht, breite):
+    def fn(x):
+        return hal(ansicht, huefte=(60, L(59, 41, x)), s1=172, w1=190, f1=0,
+                   arm=[(1, (60 + breite, 4), 1), (2, (60 - breite, 4), -1)])
+    arch(id, ansicht, fn, punkte=H2, art="RINGE")
+
+
+klimmzug_ringe("klimmzug_ringe", "hinten", 16)
+klimmzug_ringe("chinup_ringe", "vorn", 10)
+
+
+def beinheben_ringe(x):
+    return hal(o=-4, u=-4, s=L(162, 84, x), w=L(212, 88, x), f=L(130, 40, x), t=L(0, -10, x), punkt=("HA1", (60, 2)))
+
+
+arch("beinheben_ringe", "seite", beinheben_ringe, punkte=H2, art="RINGE")
+
+
+# Umgekehrtes Rudern: Rückenlage im Schräghang, Fersen am Boden, Brust zum Griff
+_UR_FERSE = ("F1", (100, 103.2))
+
+
+def _ur_schulter(n):
+    return gelenke("seite", hal(f=0, **_gerade(n, _UR_FERSE)))["S0"]
+
+
+# Start: Arme gestreckt senkrecht zum Körper; Ende: Brust etwa eine Handbreit unter dem Griff
+_UR_N0 = 20.0
+_UR_GRIFF = add(_ur_schulter(_UR_N0), d(_UR_N0), 32.0)
+
+
+def _ur_ende():
+    lo, hi = _UR_N0, 70.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        s = _ur_schulter(mid)
+        if math.hypot(s[0] - _UR_GRIFF[0], s[1] - _UR_GRIFF[1]) > 14:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+_UR_N1 = _ur_ende()
+
+
+def umgrudern(x):
+    n = L(_UR_N0, _UR_N1, x)
+    b = _gerade(n, _UR_FERSE)
+    return hal(f=n, **b, arm=[(1, _UR_GRIFF, 1), (2, (_UR_GRIFF[0] + 1, _UR_GRIFF[1]), 1)])
+
+
+# Stange von der Seite: dicker Punkt über dem Griff, Ständer hinten außerhalb der Figur
+arch("umgrudern", "seite", umgrudern, szene=[("linie", (_UR_GRIFF[0] + 2, _UR_GRIFF[1] - 1.5), (_UR_GRIFF[0] + 12, -6), 1.2),
+                                             ("linie", (_UR_GRIFF[0] - 0.5, _UR_GRIFF[1] - 1.5), (_UR_GRIFF[0] + 1.5, _UR_GRIFF[1] - 1.5), 4, "dunkel")])
+arch("umgrudern_ringe", "seite", umgrudern, punkte=H2, art="RINGE")
+
+
+def ringcurl(x):
+    # Stehend in Rücklage, Ringe vorn oben; nur die Ellbogen beugen, der Körper richtet sich dabei auf
+    n = L(34, 16, x)
+    b = dict(t=-n, s=180 - n, w=180 - n, f=90)
+    p = hal(fuss=(1, 82), **b)
+    g = gelenke("seite", p)
+    s0 = g["S0"]
+    start = add(s0, d(62), 32.4)
+    ende = add(g["KOPF"], d(60), 7)
+    ziel = (L(start[0], ende[0], x), L(start[1], ende[1], x))
+    return hal(fuss=(1, 82), **b, arm=[(1, ziel, 1), (2, (ziel[0] - 1, ziel[1]), 1)])
+
+
+arch("ringcurl", "seite", ringcurl, punkte=H2, art="RINGE", anker=(108, -6))
+
+
+def ringtrizeps(x):
+    # Vorgeneigt, Arme vorn oben; Ellbogen beugen, Stirn sinkt zu den Händen
+    n = L(26, 40, x)
+    b = dict(t=n, s=180 + n, w=180 + n, f=90)
+    p = hal(fuss=(1, 34), **b)
+    g = gelenke("seite", p)
+    start = add(g["S0"], d(n + 62), 32.4)
+    ende = add(g["KOPF"], d(n + 40), 9)
+    ziel = (L(start[0], ende[0], x), L(start[1], ende[1], x))
+    return hal(fuss=(1, 34), **b, arm=[(1, ziel, -1), (2, (ziel[0] + 1, ziel[1]), -1)])
+
+
+arch("ringtrizeps", "seite", ringtrizeps, punkte=H2, art="RINGE", anker=(96, -6))
+
+
+def fallout(x):
+    # Kniend, Körper von Knie bis Kopf gerade nach vorn kippen, Arme schieben die Ringe gestreckt nach vorn oben
+    m = L(12, 56, x)
+    a = L(156, m - 8, x)
+    return hal(t=m, s=180 + m, w=270, f=268, o=a, u=a, punkt=("K1", (40, 101.5)))
+
+
+arch("fallout_ringe", "seite", fallout, punkte=H2, art="RINGE", anker=(112, -6))
+
+
+def lsitz(hand):
+    def fn(x):
+        b = L(98, 88, x)
+        return hal(t=2, o=180, u=180, s=b, w=b, f=8, punkt=("HA1", hand))
+    return fn
+
+
+# Ohne Ringe: Hände auf zwei niedrigen Griffen (Parallettes), damit das Gesäß sichtbar frei ist
+arch("lsitz", "seite", lsitz((52, 93)), szene=[("kasten", (47, 94.5, 57, 104))], dauer=3.6)
+arch("lsitz_ringe", "seite", lsitz((52, 66)), punkte=H2, art="RINGE", dauer=3.6)
+
+
+# Cardio im Studio
+arch("laufband", "seite", laufen, dauer=1.0,
+     szene=[("kasten", (18, 101.5, 98, 105)), ("linie", (98, 103), (90, 46), 2.6, "dunkel"), ("linie", (80, 50), (92, 47), 3, "dunkel")])
+
+
+def gehen(x):
+    return hal(huefte=(55, 58.2), t=3, s1=L(160, 200, x), w1=L(168, 214, x), s2=L(200, 160, x), w2=L(214, 168, x),
+               f1=L(70, 110, x), f2=L(110, 70, x), o1=L(198, 162, x), u1=L(190, 150, x), o2=L(162, 198, x), u2=L(150, 190, x))
+
+
+arch("gehen", "seite", gehen, dauer=1.4)
+
+
+def treppe(x):
+    hoch, tief = (66, 86.3), (52, 94.3)
+    f1 = (L(hoch[0], tief[0], x), L(hoch[1], tief[1], x))
+    f2 = (L(tief[0], hoch[0], x), L(tief[1], hoch[1], x))
+    return hal(huefte=(50, L(45, 43, abs(2 * x - 1))), t=8, f=90, arm=[(1, (74, 52), -1), (2, (74, 52), -1)],
+               bein=[(1, f1, -1), (2, f2, -1)])
+
+
+arch("treppe", "seite", treppe, dauer=1.2,
+     szene=[("kasten", (40, 96, 94, 104)), ("kasten", (58, 88, 94, 96)), ("linie", (94, 104), (88, 48), 2.6, "dunkel"), ("linie", (70, 52), (90, 49), 3, "dunkel")])
+
+
+def armergometer(x):
+    kurbel = (72, 50)
+    w = L(0, 360, x)
+    p1 = (kurbel[0] + 6 * math.sin(math.radians(w)), kurbel[1] - 6 * math.cos(math.radians(w)))
+    p2 = (kurbel[0] - 6 * math.sin(math.radians(w)), kurbel[1] + 6 * math.cos(math.radians(w)))
+    return hal(huefte=(40, 71), t=4, f=90, arm=[(1, p1, -1), (2, p2, -1)], bein=[(1, (66, BODEN), -1), (2, (64, BODEN), -1)])
+
+
+arch("armergometer", "seite", armergometer, dauer=1.0, schluessel=13, zyklisch=True,
+     szene=[("linie", (30, 74), (48, 74), 3.4, "dunkel"), ("linie", (40, 75), (40, 104), 2.2), ("linie", (86, 104), (78, 50), 2.6, "dunkel"),
+            ("linie", (71, 50), (73, 50), 3.4, "dunkel")])
+
+
 # Rückfall für unbekannte Übungen: ruhig stehen
 arch("stehen_vorn", "vorn", lambda x: hal("vorn", fuss=(1, 66), o1=170, u1=172, s1=177, w1=180, z=L(0, 0.6, x)), dauer=4)
 arch("stehen_hinten", "hinten", lambda x: hal("hinten", fuss=(1, 66), o1=170, u1=172, s1=177, w1=180, z=L(0, 0.6, x)), dauer=4)
@@ -1083,6 +1284,22 @@ ZUORDNUNG = {
     "seilspringen": "seilspringen",
 }
 ZUORDNUNG.update({"katana": "katana:KABEL", "rotatoren": {"*": "rotatoren:KABEL", "band": "rotatoren:BAND"}, "schwimmen": "schwimmen"})
+# Ringe und Cardio im Studio (2026-12-26)
+ZUORDNUNG["liegestuetz"] = {"*": "liegestuetz", "ringe": "liegestuetz_ringe:RINGE"}
+ZUORDNUNG["dips"] = {"*": "dips", "ringe": "dips_ringe:RINGE"}
+ZUORDNUNG["klimmzug"] = {"*": "klimmzug", "ringe": "klimmzug_ringe:RINGE"}
+ZUORDNUNG["chinup"] = {"*": "chinup", "ringe": "chinup_ringe:RINGE"}
+ZUORDNUNG["fliegende"]["ringe"] = "ringfly:RINGE"
+ZUORDNUNG["bizepscurl"]["ringe"] = "ringcurl:RINGE"
+ZUORDNUNG["trizepsueberkopf"] = {"*": "trizepsueberkopf", "ringe": "ringtrizeps:RINGE"}
+ZUORDNUNG["beinheben"] = {"*": "beinheben", "ringe": "beinheben_ringe:RINGE"}
+ZUORDNUNG["abroller"] = {"*": "abroller", "ringe": "fallout_ringe:RINGE"}
+ZUORDNUNG.update({
+    "umgrudern": {"*": "umgrudern", "ringe": "umgrudern_ringe:RINGE"},
+    "stuetz": {"*": "stuetz", "ringe": "stuetz_ringe:RINGE"},
+    "lsitz": {"*": "lsitz", "ringe": "lsitz_ringe:RINGE"},
+    "laufband": "laufband", "gehen": "gehen", "treppe": "treppe", "armergometer": "armergometer",
+})
 
 # ================= Stichworte für Übungen ohne Katalogtreffer =================
 # (Wortanfänge im normierten Namen ohne Gerätewörter, Bewegung aus ZUORDNUNG, Gerätekürzel wenn der Name keins nennt).
@@ -1135,6 +1352,13 @@ STICHWORTE = [
     (["leg raise", "knee raise", "beinheb"], "beinheben", ""),
     (["bike", "cycl", "rad", "spinning"], "radfahren", ""),
     (["elliptical", "cross trainer", "crosstrain"], "crosstrainer", ""),
+    (["stair", "stepper", "stepmill", "treppe"], "treppe", ""),
+    (["arm ergo", "arm bike", "arm cycle", "upper body ergo", "handbike", "armergo"], "armergometer", ""),
+    (["inverted row", "ring row", "australian", "body row"], "umgrudern", ""),
+    (["support hold", "stuetz"], "stuetz", ""),
+    (["l sit", "lsit", "l sitz"], "lsitz", ""),
+    (["treadmill", "laufband"], "laufband", ""),
+    (["walk", "hike", "geh", "wander", "spazier"], "gehen", ""),
     (["run", "jog", "lauf", "treadmill", "cardio", "walk"], "laufen", ""),
 ]
 

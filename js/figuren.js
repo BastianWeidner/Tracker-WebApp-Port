@@ -321,6 +321,13 @@ function lastSvg(last, geraet, g, ansicht, x) {
       hinten.push(linie(a, [a[0], 104], 3, 'fgh', 'butt'));
       vorn.push(linie(a, p, 2.4, 'fg'), kreis(a, 2.2, 'fg-f'), kreis(p, 2.4, 'fg-f'));
     });
+  } else if (art === 'RINGE') {
+    // Turnringe: Gurt von oben (Anker, sonst senkrecht über der Hand) hinter der Figur, Ring um die Hand davor
+    punkte.forEach((p, i) => {
+      const a = ankerI(i, [p[0], -6]);
+      hinten.push(linie(a, p, 1.0, 'fg'));
+      vorn.push(kreis(p, 3.3, 'fg-f'), kreis(p, 1.9, 'fgh-f'));
+    });
   } else if (art === 'PLATTE') {
     const v = d((last.winkel || 0) + 90), n = d(last.winkel || 0);
     punkte.forEach((p0) => { const p = add(p0, n, last.versatz || 0); vorn.push(linie(add(p, v, -7), add(p, v, 7), 3, 'fg')); });

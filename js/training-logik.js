@@ -146,6 +146,8 @@ export const Geraet = {
   KB: { kurz: 'kb', titel: 'Kettlebell', en: ['kettlebell', 'kettlebells'] },
   BAND: { kurz: 'band', titel: 'Band', en: ['band', 'bands', 'resistance band', 'widerstandsband'] },
   KOERPER: { kurz: 'kg', titel: 'Körpergewicht', en: ['bodyweight', 'body weight', 'weighted', 'assisted', 'korpergewicht', 'koerpergewicht'] },
+  // Turnringe (Wunsch Bastian 2026-12-26): Körpergewicht-Übungen an zwei frei hängenden Ringen
+  RINGE: { kurz: 'ringe', titel: 'Ringe', en: ['gymnastic rings', 'gymnastics rings', 'turnringe', 'rings', 'ringe', 'ring'] },
 };
 
 /** Klein, Umlaute ausgeschrieben, alles außer Buchstaben/Ziffern als ein Leerzeichen (wie Katalog.norm). */
@@ -156,7 +158,7 @@ export const norm = (s) => String(s ?? '').toLowerCase()
 const {
   BRUST, SCHULTERN, BIZEPS, TRIZEPS, UNTERARME, BAUCH, QUADRIZEPS, ADDUKTOREN, LAT, TRAPEZ, UNTERER_RUECKEN, GESAESS, BEINBEUGER, WADEN,
 } = Object.fromEntries(MUSKELN.map((m) => [m, m]));
-const [L_, K_, C_, M_, S_, E_, KB_, B_] = ['LH', 'KH', 'KABEL', 'MASCHINE', 'SMITH', 'EZ', 'KB', 'BAND'];
+const [L_, K_, C_, M_, S_, E_, KB_, B_, R_] = ['LH', 'KH', 'KABEL', 'MASCHINE', 'SMITH', 'EZ', 'KB', 'BAND', 'RINGE'];
 
 /** Bewegung: [key, name, en, primaer, sekundaer, geraete (null = ohne Gerät), art]. */
 const B = (key, name, en, primaer, sekundaer = [], geraete = [null], art = 'GEWICHT') => ({ key, name, en, primaer, sekundaer, geraete, art });
@@ -170,19 +172,19 @@ export const BEWEGUNGEN = [
   B('schraegbank', 'Schrägbankdrücken', ['incline bench press', 'incline press', 'incline chest press'], [BRUST], [SCHULTERN, TRIZEPS], [L_, K_, S_, M_]),
   B('negativbank', 'Negativ-Bankdrücken', ['decline bench press', 'decline press'], [BRUST], [TRIZEPS], [L_, K_, S_, M_]),
   B('brustpresse', 'Brustpresse', ['chest press', 'seated chest press'], [BRUST], [TRIZEPS, SCHULTERN], [M_]),
-  B('fliegende', 'Fliegende', ['chest fly', 'fly', 'flye', 'chest flye', 'dumbbell fly', 'pec fly'], [BRUST], [SCHULTERN], [K_, C_, M_]),
+  B('fliegende', 'Fliegende', ['chest fly', 'fly', 'flye', 'chest flye', 'dumbbell fly', 'pec fly', 'ring fly', 'ring flye'], [BRUST], [SCHULTERN], [K_, C_, M_, R_]),
   B('schraegfliegende', 'Schräg-Fliegende', ['incline chest fly', 'incline fly', 'incline flye'], [BRUST], [SCHULTERN], [K_, C_]),
   B('butterfly', 'Butterfly', ['pec deck', 'butterfly', 'pec deck fly'], [BRUST], [], [M_]),
   B('kabelcross', 'Kabel-Crossover', ['cable crossover', 'cable cross', 'crossover', 'cable fly crossovers'], [BRUST], [SCHULTERN], [C_]),
-  B('liegestuetz', 'Liegestütz', ['push up', 'pushup', 'push ups', 'press up'], [BRUST], [TRIZEPS, SCHULTERN, BAUCH], [null], 'KOERPER'),
-  B('dips', 'Dips', ['dip', 'dips', 'chest dip', 'chest dips', 'parallel bar dips'], [BRUST, TRIZEPS], [SCHULTERN], [null, M_], 'KOERPER'),
+  B('liegestuetz', 'Liegestütz', ['push up', 'pushup', 'push ups', 'press up'], [BRUST], [TRIZEPS, SCHULTERN, BAUCH], [null, R_], 'KOERPER'),
+  B('dips', 'Dips', ['dip', 'dips', 'chest dip', 'chest dips', 'parallel bar dips'], [BRUST, TRIZEPS], [SCHULTERN], [null, M_, R_], 'KOERPER'),
   // Rücken
   B('kreuzheben', 'Kreuzheben', ['deadlift', 'conventional deadlift'], [BEINBEUGER, GESAESS, UNTERER_RUECKEN], [QUADRIZEPS, TRAPEZ, UNTERARME, LAT], [L_, K_, KB_]),
   B('sumo', 'Sumo-Kreuzheben', ['sumo deadlift'], [GESAESS, QUADRIZEPS, ADDUKTOREN], [BEINBEUGER, UNTERER_RUECKEN, TRAPEZ], [L_]),
   B('trapbar', 'Trap-Bar-Kreuzheben', ['trap bar deadlift', 'hex bar deadlift', 'trap bar'], [QUADRIZEPS, GESAESS], [BEINBEUGER, UNTERER_RUECKEN, TRAPEZ], [null]),
   B('rumaenisch', 'Rumänisches Kreuzheben', ['romanian deadlift', 'rdl', 'stiff leg deadlift', 'straight leg deadlift'], [BEINBEUGER, GESAESS], [UNTERER_RUECKEN], [L_, K_]),
-  B('klimmzug', 'Klimmzug', ['pull up', 'pullup', 'pull ups', 'wide grip pull up'], [LAT], [BIZEPS, TRAPEZ, UNTERARME], [null, M_], 'KOERPER'),
-  B('chinup', 'Klimmzug Untergriff', ['chin up', 'chinup', 'chin ups'], [LAT, BIZEPS], [TRAPEZ, UNTERARME], [null], 'KOERPER'),
+  B('klimmzug', 'Klimmzug', ['pull up', 'pullup', 'pull ups', 'wide grip pull up'], [LAT], [BIZEPS, TRAPEZ, UNTERARME], [null, M_, R_], 'KOERPER'),
+  B('chinup', 'Klimmzug Untergriff', ['chin up', 'chinup', 'chin ups'], [LAT, BIZEPS], [TRAPEZ, UNTERARME], [null, R_], 'KOERPER'),
   B('latzug', 'Latzug', ['lat pulldown', 'pulldown', 'lat pull down', 'wide grip lat pulldown'], [LAT], [BIZEPS, TRAPEZ, SCHULTERN], [C_, M_]),
   B('latzugeng', 'Latzug eng', ['close grip lat pulldown', 'close grip pulldown', 'v bar pulldown'], [LAT], [BIZEPS], [C_]),
   B('rudern', 'Vorgebeugtes Rudern', ['bent over row', 'barbell row', 'row', 'bent over rows'], [LAT, TRAPEZ], [BIZEPS, SCHULTERN, UNTERER_RUECKEN], [L_, K_]),
@@ -205,14 +207,14 @@ export const BEWEGUNGEN = [
   B('reversefly', 'Reverse Flys', ['reverse fly', 'rear delt fly', 'reverse flye', 'rear delt raise', 'reverse pec deck', 'bent over lateral raise'], [SCHULTERN], [TRAPEZ], [K_, C_, M_]),
   B('aufrechtrudern', 'Aufrechtes Rudern', ['upright row'], [SCHULTERN, TRAPEZ], [BIZEPS], [L_, K_, C_]),
   // Arme
-  B('bizepscurl', 'Bizepscurl', ['bicep curl', 'biceps curl', 'curl', 'standing curl', 'barbell curl', 'dumbbell curl'], [BIZEPS], [UNTERARME], [L_, K_, E_, C_, M_]),
+  B('bizepscurl', 'Bizepscurl', ['bicep curl', 'biceps curl', 'curl', 'standing curl', 'barbell curl', 'dumbbell curl'], [BIZEPS], [UNTERARME], [L_, K_, E_, C_, M_, R_]),
   B('hammercurl', 'Hammercurl', ['hammer curl', 'hammer curls'], [BIZEPS, UNTERARME], [], [K_, C_]),
   B('scottcurl', 'Scottcurl', ['preacher curl', 'preacher curls'], [BIZEPS], [], [E_, K_, M_, L_]),
   B('konzentration', 'Konzentrationscurl', ['concentration curl'], [BIZEPS], [], [K_]),
   B('schraegcurl', 'Schrägbank-Curl', ['incline curl', 'incline dumbbell curl'], [BIZEPS], [], [K_]),
   B('trizepsdruecken', 'Trizepsdrücken', ['triceps pushdown', 'tricep pushdown', 'pushdown', 'triceps pressdown', 'rope pushdown'], [TRIZEPS], [], [C_]),
   B('stirndruecken', 'French Press', ['skullcrusher', 'skull crusher', 'lying triceps extension', 'french press'], [TRIZEPS], [], [E_, L_, K_]),
-  B('trizepsueberkopf', 'Trizeps über Kopf', ['overhead triceps extension', 'triceps extension', 'tricep extension', 'overhead tricep extension'], [TRIZEPS], [], [K_, C_, E_]),
+  B('trizepsueberkopf', 'Trizeps über Kopf', ['overhead triceps extension', 'triceps extension', 'tricep extension', 'overhead tricep extension', 'ring triceps extension', 'ring tricep extension'], [TRIZEPS], [], [K_, C_, E_, R_]),
   B('enges', 'Enges Bankdrücken', ['close grip bench press', 'close grip bench'], [TRIZEPS, BRUST], [SCHULTERN], [L_, S_]),
   B('trizepsdips', 'Trizeps-Dips', ['triceps dip', 'tricep dip', 'bench dip', 'bench dips', 'triceps dips'], [TRIZEPS], [BRUST, SCHULTERN], [null, M_], 'KOERPER'),
   B('trizepsmaschine', 'Trizepsdrücken sitzend', ['seated dip', 'seated dip machine', 'seated dips', 'seated triceps press', 'triceps press machine', 'tricep press machine', 'triceps dip machine', 'tricep dip machine', 'triceps machine', 'trizepsmaschine', 'trizepsdrücken maschine'], [TRIZEPS], [BRUST, SCHULTERN], [M_]),
@@ -244,15 +246,24 @@ export const BEWEGUNGEN = [
   // Rumpf
   B('crunch', 'Crunch', ['crunch', 'crunches', 'sit up', 'situp', 'sit ups'], [BAUCH], [], [null, M_], 'KOERPER'),
   B('kabelcrunch', 'Kabel-Crunch', ['cable crunch', 'kneeling cable crunch'], [BAUCH], [], [C_]),
-  B('beinheben', 'Beinheben hängend', ['hanging leg raise', 'hanging knee raise', 'leg raise', 'captain s chair leg raise', 'knee raise'], [BAUCH], [], [null], 'KOERPER'),
+  B('beinheben', 'Beinheben hängend', ['hanging leg raise', 'hanging knee raise', 'leg raise', 'captain s chair leg raise', 'knee raise'], [BAUCH], [], [null, R_], 'KOERPER'),
   B('plank', 'Unterarmstütz', ['plank', 'planks', 'side plank'], [BAUCH], [SCHULTERN], [null], 'ZEIT'),
   B('russian', 'Russian Twist', ['russian twist', 'russian twists'], [BAUCH], [], [null], 'KOERPER'),
-  B('abroller', 'Bauchroller', ['ab wheel', 'ab wheel rollout', 'ab rollout', 'rollout'], [BAUCH], [LAT], [null], 'KOERPER'),
+  B('abroller', 'Bauchroller', ['ab wheel', 'ab wheel rollout', 'ab rollout', 'rollout', 'fallout', 'ring fallout', 'ring rollout', 'body saw'], [BAUCH], [LAT], [null, R_], 'KOERPER'),
   B('woodchop', 'Holzhacker', ['wood chop', 'woodchop', 'cable woodchop'], [BAUCH], [], [C_]),
+  // Ringe (2026-12-26): Rudern im Schräghang, Stütz und L-Sitz; ohne Gerät = an Stange bzw. Barren
+  B('umgrudern', 'Umgekehrtes Rudern', ['inverted row', 'inverted rows', 'ring row', 'ring rows', 'australian pull up', 'australian pullup', 'body row', 'bodyweight row', 'rudern im schraeghang', 'schraeghang rudern'], [LAT, TRAPEZ], [BIZEPS, SCHULTERN, UNTERARME], [null, R_], 'KOERPER'),
+  B('stuetz', 'Stütz halten', ['support hold', 'ring support hold', 'ring support', 'dip hold', 'stuetz', 'stuetz halten'], [TRIZEPS, SCHULTERN], [BRUST, BAUCH], [R_, null], 'ZEIT'),
+  B('lsitz', 'L-Sitz', ['l sit', 'lsit', 'l sitz', 'ring l sit'], [BAUCH], [TRIZEPS, SCHULTERN, QUADRIZEPS], [null, R_], 'ZEIT'),
   // Ausdauer
-  B('laufen', 'Laufen', ['running', 'run', 'jogging', 'treadmill', 'treadmill run'], [QUADRIZEPS], [WADEN, BEINBEUGER, GESAESS], [null], 'CARDIO'),
-  B('radfahren', 'Radfahren', ['cycling', 'bike', 'stationary bike', 'spinning', 'bicycle'], [QUADRIZEPS], [GESAESS, BEINBEUGER, WADEN], [null], 'CARDIO'),
-  B('rudergeraet', 'Rudergerät', ['rowing', 'rowing machine', 'rower', 'erg'], [QUADRIZEPS, LAT], [GESAESS, BEINBEUGER, BIZEPS, TRAPEZ, UNTERER_RUECKEN], [null], 'CARDIO'),
+  B('laufen', 'Laufen', ['running', 'run', 'jogging', 'outdoor run'], [QUADRIZEPS], [WADEN, BEINBEUGER, GESAESS], [null], 'CARDIO'),
+  // Cardio im Studio (2026-12-26); Hyrox/CrossFit (SkiErg, Schlitten, Assault Bike …) bewusst nicht
+  B('laufband', 'Laufband', ['treadmill', 'treadmill run', 'treadmill running', 'laufband laufen'], [QUADRIZEPS], [WADEN, BEINBEUGER, GESAESS], [null], 'CARDIO'),
+  B('gehen', 'Gehen', ['walking', 'walk', 'incline walk', 'incline walking', 'treadmill walk', 'treadmill incline walk', 'hiking', 'spazieren', 'wandern', 'gehen mit steigung'], [QUADRIZEPS], [GESAESS, WADEN, BEINBEUGER], [null], 'CARDIO'),
+  B('treppe', 'Treppensteiger', ['stair climber', 'stairmaster', 'stair master', 'stepmill', 'stair stepper', 'stepper', 'stairs', 'treppensteigen', 'stepper maschine'], [QUADRIZEPS, GESAESS], [WADEN, BEINBEUGER], [null], 'CARDIO'),
+  B('armergometer', 'Armergometer', ['arm ergometer', 'upper body ergometer', 'ube', 'arm bike', 'arm cycle', 'handbike', 'handkurbel'], [SCHULTERN], [BIZEPS, TRIZEPS, LAT, BRUST], [null], 'CARDIO'),
+  B('radfahren', 'Radfahren', ['cycling', 'bike', 'stationary bike', 'spinning', 'bicycle', 'ergometer', 'fahrradergometer', 'heimtrainer', 'spinning bike', 'indoor cycling', 'recumbent bike', 'liegeergometer'], [QUADRIZEPS], [GESAESS, BEINBEUGER, WADEN], [null], 'CARDIO'),
+  B('rudergeraet', 'Rudergerät', ['rowing', 'rowing machine', 'rower', 'erg', 'ruderergometer'], [QUADRIZEPS, LAT], [GESAESS, BEINBEUGER, BIZEPS, TRAPEZ, UNTERER_RUECKEN], [null], 'CARDIO'),
   B('crosstrainer', 'Crosstrainer', ['elliptical', 'elliptical trainer', 'cross trainer'], [QUADRIZEPS], [GESAESS, BEINBEUGER, WADEN], [null], 'CARDIO'),
   B('seilspringen', 'Seilspringen', ['jump rope', 'skipping'], [WADEN], [], [null], 'CARDIO'),
   // Ergänzt für Übungen aus Stronger-Exporten
@@ -292,7 +303,7 @@ const bewegungsUebung = (b, g) => uebung({
   id: bewegungsId(b, g),
   name: g == null ? b.name : `${b.name} (${Geraet[g].titel})`,
   // Maschinen mit eigenem Gewichtsblock (Trizeps-Dips sitzend, Bauchmaschine): kg sind die Last, kein Zusatz zum Körpergewicht
-  art: g === 'KOERPER' && b.art === 'GEWICHT' ? 'KOERPER' : g === 'MASCHINE' && b.art === 'KOERPER' && MASCHINE_MIT_BLOCK.has(b.key) ? 'GEWICHT' : b.art,
+  art: (g === 'KOERPER' || g === 'RINGE') && b.art === 'GEWICHT' ? 'KOERPER' : g === 'MASCHINE' && b.art === 'KOERPER' && MASCHINE_MIT_BLOCK.has(b.key) ? 'GEWICHT' : b.art,
   // Muskelgruppen folgen aus den Teilmuskeln (muskelteile.js), sonst aus der Bewegung
   ...(TEIL_ZUORDNUNG[b.key] ? Teile.gruppen(...TEIL_ZUORDNUNG[b.key]) : { primaer: b.primaer, sekundaer: b.sekundaer }),
 });
@@ -301,7 +312,7 @@ export const KATALOG = BEWEGUNGEN.flatMap((b) => b.geraete.map((g) => bewegungsU
 export const katalogNachId = Object.fromEntries(KATALOG.map((u) => [u.id, u]));
 
 // Körpergewicht-Übungen, die es mit Unterstützung gibt (Gegengewicht an der Maschine, Widerstandsband)
-const MIT_UNTERSTUETZUNG = new Set(['dips', 'klimmzug', 'chinup', 'trizepsdips', 'beinheben']);
+const MIT_UNTERSTUETZUNG = new Set(['dips', 'klimmzug', 'chinup', 'trizepsdips', 'beinheben', 'umgrudern']);
 /** Übungen, die meist je Seite gemacht werden: dort ist „L/R“ von Anfang an an. */
 const EINSEITIG = new Set(['einarm', 'konzentration', 'bulgarisch', 'bulgarisch_hack', 'stepup', 'ausfallschritt', 'kickbackbein', 'kickback', 'katana', 'rotatoren']);
 const EINSEITIG_WORTE = ['einarm', 'einbein', 'einseitig', 'single arm', 'single leg', 'one arm', 'one leg', 'unilateral', 'split squat'];
