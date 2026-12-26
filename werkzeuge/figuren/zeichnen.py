@@ -203,6 +203,13 @@ def last_svg(last, geraet, g, ansicht, x=0.0):
             vorn.append(L(anker_i, p, 2.4, GERAET))
             vorn.append(C(anker_i, 2.2, GERAET))
             vorn.append(C(p, 2.4, GERAET))
+    elif art == "RINGE":
+        # Turnringe: Gurt von oben (Anker, sonst senkrecht über der Hand) hinter der Figur, Ring um die Hand davor
+        for i, p in enumerate(punkte):
+            a = anker[min(i, len(anker) - 1)] if anker else (p[0], -6.0)
+            hinten.append(L(a, p, 1.0, GERAET))
+            vorn.append(C(p, 3.3, GERAET))
+            vorn.append(C(p, 1.9, GERAET_HELL))
     elif art == "PLATTE":
         w = last.get("winkel", 0)
         for p in punkte:

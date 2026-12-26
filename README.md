@@ -102,7 +102,7 @@ Im Repo liegt nur die App, keine persönlichen Daten.
 Reines HTML/JavaScript ohne Build-Schritt (Preact + htm aus `vendor/`). Nach jeder Änderung
 `python3 werkzeuge/sw-bauen.py` ausführen: Das schreibt `sw.js` mit neuer Version, sonst sehen installierte
 Apps die Änderung nicht. Lokal testen: `python3 -m http.server` im Ordner, dann `http://localhost:8000`.
-Logik-Tests: `node test/logik.test.mjs`, `node test/training.test.mjs`, `node test/figuren.test.mjs`, `node test/einkauf.test.mjs`, `node test/plan.test.mjs` und `node test/rueckblick.test.mjs`.
+Logik-Tests: `node test/logik.test.mjs`, `node test/training.test.mjs`, `node test/figuren.test.mjs`, `node test/einkauf.test.mjs`, `node test/plan.test.mjs`, `node test/rueckblick.test.mjs` und `node test/ringe.test.mjs`.
 
 Übungsbilder: Die Haltungen entstehen in `werkzeuge/figuren/haltungen.py` (Python, gleiche Rechnung wie
 `js/figuren.js` und die Android-App). Nach Änderungen `python3 export.py` in dem Ordner ausführen und

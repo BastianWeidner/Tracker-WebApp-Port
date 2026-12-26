@@ -78,6 +78,7 @@ function motivation(u, workouts, koerper) {
 /** { kurz, ablauf, wozu, imPlan, motivation } für eine Übung. */
 export function fuer(u, plan, workouts, koerper) {
   const key = u.id.split('-')[0];
-  const d = ERKLAERUNG_DATEN[key];
+  // Eigener Text je Gerät, wo die Ausführung anders ist (z. B. „dips-ringe“), sonst der Text der Bewegung
+  const d = ERKLAERUNG_DATEN[u.id] || ERKLAERUNG_DATEN[key];
   return { kurz: d ? d[0] : '', ablauf: d ? d[1] : [], wozu: wozu(u, key), imPlan: imPlan(u, plan), motivation: motivation(u, workouts, koerper) };
 }

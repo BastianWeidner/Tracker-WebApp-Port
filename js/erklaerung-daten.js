@@ -17,12 +17,28 @@ export const ERKLAERUNG_DATEN = {
 "Mit Bauchspannung zurückrollen."
 ]
 ],
+"abroller-ringe": [
+"Fallout an den Ringen: aus dem Knien oder Stand nach vorn lehnen und die Ringe weit nach vorn schieben.",
+[
+"Ringe auf Hüfthöhe, kniend oder stehend, Arme gestreckt.",
+"Körper gerade nach vorn kippen und die Arme über Kopf schieben, Bauch fest.",
+"Mit Bauchspannung zurück in die Ausgangslage."
+]
+],
 "adduktor": [
 "Knie im Sitzen gegen die inneren Polster zusammendrücken, für die Oberschenkelinnenseite.",
 [
 "Sitzen, Polster innen an den Knien, Beine geöffnet.",
 "Knie gegen die Polster zusammendrücken.",
 "Langsam öffnen."
+]
+],
+"armergometer": [
+"Kurbeln mit den Armen im Sitzen, Ausdauer für den Oberkörper und gut, wenn die Beine Pause brauchen.",
+[
+"Sitz so einstellen, dass die Kurbelachse etwa auf Schulterhöhe liegt.",
+"Griffe locker halten, Arme kreisen vor dem Körper.",
+"Rücken aufrecht, Tempo gleichmäßig halten."
 ]
 ],
 "arnold": [
@@ -81,6 +97,14 @@ export const ERKLAERUNG_DATEN = {
 "Langsam senken, ohne zu schwingen."
 ]
 ],
+"beinheben-ringe": [
+"Im Hang an den Ringen die Beine anheben, für den unteren Bauch und die Hüftbeuger.",
+[
+"An den Ringen hängen, Arme gestreckt, Körper ruhig.",
+"Beine oder Knie mindestens bis auf Hüfthöhe heben.",
+"Langsam senken, ohne zu schwingen."
+]
+],
 "beinpresse": [
 "Schlitten mit den Beinen wegdrücken, Rücken liegt an der Lehne.",
 [
@@ -103,6 +127,14 @@ export const ERKLAERUNG_DATEN = {
 "Aufrecht stehen, Oberarme am Körper, Handflächen nach vorn.",
 "Unterarme beugen, bis das Gewicht vor der Schulter ist, die Oberarme bleiben ruhig.",
 "Langsam strecken, ohne Schwung."
+]
+],
+"bizepscurl-ringe": [
+"Bizepscurl an den Ringen in Rücklage, mit dem Körpergewicht als Last.",
+[
+"Ringe greifen, Handflächen nach oben, Körper gerade in Rücklage.",
+"Nur die Ellbogen beugen und die Hände zur Stirn ziehen, Oberarme bleiben vorn.",
+"Langsam strecken. Je flacher du stehst, desto schwerer."
 ]
 ],
 "brustgestuetzt": [
@@ -154,6 +186,14 @@ export const ERKLAERUNG_DATEN = {
 "Langsam ablassen."
 ]
 ],
+"chinup-ringe": [
+"Klimmzug an den Ringen mit Handflächen zu dir, der Bizeps arbeitet stärker mit.",
+[
+"An den Ringen hängen, Handflächen zeigen zu dir.",
+"Hochziehen, bis das Kinn über den Ringen ist.",
+"Langsam ablassen."
+]
+],
 "crosstrainer": [
 "Gelenkschonendes Ausdauertraining mit Armen und Beinen.",
 [
@@ -176,6 +216,14 @@ export const ERKLAERUNG_DATEN = {
 "Im Stütz zwischen den Holmen, Arme gestreckt, Oberkörper leicht vorgeneigt.",
 "Absenken, bis die Oberarme etwa waagerecht sind.",
 "Hochdrücken bis zum gestreckten Arm. An der Maschine stützt ein Kniepolster mit."
+]
+],
+"dips-ringe": [
+"Dips an den Ringen: Die Ringe wackeln, darum arbeiten Brust, Trizeps und Schulterstabilisatoren mehr als am Barren.",
+[
+"Im Stütz, Arme gestreckt, Ringe dicht am Körper.",
+"Absenken, bis die Oberarme etwa waagerecht sind, Ringe bleiben eng.",
+"Hochdrücken bis zum gestreckten Arm, oben die Ringe leicht nach außen drehen."
 ]
 ],
 "einarm": [
@@ -218,6 +266,14 @@ export const ERKLAERUNG_DATEN = {
 "Kontrolliert öffnen, bis die Brust leicht gedehnt ist."
 ]
 ],
+"fliegende-ringe": [
+"Fliegende an den Ringen aus dem Liegestütz, sehr fordernd für Brust und vordere Schulter.",
+[
+"Ringe auf Hüft- bis Kniehöhe, Hände darin, Körper gerade, Arme fast gestreckt.",
+"Arme langsam seitlich öffnen, der Körper sinkt zwischen die Ringe.",
+"Mit der Brust die Arme wieder zusammenführen. Je steiler du stehst, desto leichter."
+]
+],
 "frontheben": [
 "Arme nach vorn bis auf Schulterhöhe heben, für den vorderen Deltamuskel.",
 [
@@ -232,6 +288,14 @@ export const ERKLAERUNG_DATEN = {
 "Stange auf den vorderen Schultern, Ellbogen hoch.",
 "Tief beugen, der Oberkörper bleibt aufrecht.",
 "Hochdrücken."
+]
+],
+"gehen": [
+"Zügiges Gehen, draußen oder auf dem Laufband mit Steigung, schont die Gelenke.",
+[
+"Aufrecht, Blick nach vorn, Schultern locker.",
+"Ferse setzt zuerst auf, über den ganzen Fuß abrollen.",
+"Arme schwingen gegengleich mit. Mit Steigung nicht an den Griffen festhalten."
 ]
 ],
 "glutebridge": [
@@ -363,6 +427,14 @@ export const ERKLAERUNG_DATEN = {
 "Kontrolliert ablassen bis zum gestreckten Arm."
 ]
 ],
+"klimmzug-ringe": [
+"Klimmzug an den Ringen: Die Hände dürfen sich mitdrehen, das schont Ellbogen und Schultern.",
+[
+"An den Ringen hängen, Arme gestreckt, Körper ruhig.",
+"Hochziehen, bis das Kinn über den Ringen ist, Hände drehen sich dabei mit.",
+"Langsam ablassen."
+]
+],
 "kniebeuge": [
 "Tiefes Beugen und Strecken der Beine mit der Stange im Nacken, Grundübung für die Beine.",
 [
@@ -403,8 +475,16 @@ export const ERKLAERUNG_DATEN = {
 "Kontrolliert zurück nach oben."
 ]
 ],
+"laufband": [
+"Laufen oder zügiges Gehen auf dem Laufband, Tempo und Steigung stellst du am Gerät ein.",
+[
+"Aufrecht in der Mitte des Bandes, nicht zu nah an der Konsole.",
+"Lockere Schritte, Fuß landet unter dem Körper, Arme schwingen mit.",
+"Möglichst nicht an den Griffen festhalten, sonst trägt das Gerät mit. Strecke und Zeit von der Anzeige übernehmen."
+]
+],
 "laufen": [
-"Laufen draußen oder auf dem Laufband.",
+"Laufen draußen. Für das Laufband gibt es eine eigene Übung.",
 [
 "Aufrecht, Blick nach vorn.",
 "Kurze, lockere Schritte, Fuß landet unter dem Körper.",
@@ -417,6 +497,22 @@ export const ERKLAERUNG_DATEN = {
 "Hände etwas breiter als schulterbreit, Körper von Kopf bis Ferse gerade.",
 "Brust bis knapp über den Boden senken, Ellbogen etwa 45° vom Körper.",
 "Kräftig hochdrücken, ohne ins Hohlkreuz zu fallen."
+]
+],
+"liegestuetz-ringe": [
+"Liegestütz mit den Händen in den Ringen knapp über dem Boden, deutlich wackliger und dadurch schwerer.",
+[
+"Ringe knapp über dem Boden, Hände darin, Körper gerade wie ein Brett.",
+"Absenken, die Ringe bleiben unter den Schultern und dicht am Körper.",
+"Hochdrücken und oben die Ringe leicht nach außen drehen."
+]
+],
+"lsitz": [
+"Im Stütz die gestreckten Beine waagerecht nach vorn halten, an Ringen, Barren oder Griffen am Boden.",
+[
+"Im Stütz, Arme gestreckt, Schultern nach unten drücken.",
+"Gestreckte Beine bis auf Hüfthöhe heben, Zehen zeigen nach vorn.",
+"Halten. Leichter: Knie angezogen oder ein Bein gestreckt."
 ]
 ],
 "negativbank": [
@@ -603,6 +699,14 @@ export const ERKLAERUNG_DATEN = {
 "Wieder strecken, die Oberarme bleiben ruhig."
 ]
 ],
+"stuetz": [
+"Stütz mit gestreckten Armen halten, an den Ringen oder am Barren. Grundlage für Dips und L-Sitz.",
+[
+"Arme gestreckt, Schultern weg von den Ohren nach unten drücken.",
+"Ringe dicht am Körper halten, Handgelenke gerade.",
+"Körper ruhig und gespannt halten, ruhig weiteratmen."
+]
+],
 "sumo": [
 "Kreuzheben mit weitem Stand, die Hände greifen innerhalb der Knie.",
 [
@@ -625,6 +729,14 @@ export const ERKLAERUNG_DATEN = {
 "In die Stange stellen, Griffe seitlich greifen.",
 "Mit geradem Rücken aus Hüfte und Knien hochdrücken.",
 "Oben aufrecht stehen, kontrolliert absetzen."
+]
+],
+"treppe": [
+"Treppensteiger oder Stepper: Steigen gegen das eigene Gewicht, fordert Oberschenkel und Gesäß.",
+[
+"Aufrecht stehen, Hände nur leicht an den Griffen.",
+"Ganzen Fuß auf die Stufe setzen und über die Ferse hochdrücken.",
+"Gleichmäßiges Tempo, nicht auf die Griffe stützen."
 ]
 ],
 "trizepsdips": [
@@ -657,6 +769,22 @@ export const ERKLAERUNG_DATEN = {
 "Gewicht über dem Kopf, Ellbogen zeigen nach oben.",
 "Unterarme beugen und das Gewicht hinter den Kopf senken.",
 "Nach oben strecken, die Oberarme bleiben nah am Kopf."
+]
+],
+"trizepsueberkopf-ringe": [
+"Trizepsstrecken an den Ringen: vorgeneigt mit den Armen über Kopf, die Stirn sinkt zu den Händen.",
+[
+"Ringe vor dem Körper greifen, Körper gerade nach vorn geneigt, Arme gestreckt.",
+"Ellbogen beugen, bis die Hände an der Stirn sind, Ellbogen zeigen nach vorn.",
+"Arme strecken und zurück in die Schräglage. Je flacher, desto schwerer."
+]
+],
+"umgrudern": [
+"Rudern im Schräghang unter einer Stange oder an Ringen, Körpergewicht-Übung für den oberen Rücken.",
+[
+"Unter Stange oder Ringe legen, Griff schulterbreit, Fersen am Boden, Körper gerade.",
+"Brust zu den Händen ziehen, Schulterblätter zusammen, Ellbogen nah am Körper.",
+"Kontrolliert ablassen. Je flacher der Körper, desto schwerer."
 ]
 ],
 "wadenpresse": [
